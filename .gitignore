@@ -1,0 +1,38 @@
+# Secrets
+.env
+*.env
+clouds.yaml
+secure.yaml
+kubeconfig
+*.kubeconfig
+*.pem
+*.key
+id_rsa*
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+
+# Outils / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Photos et donnees (jamais dans Git : RGPD)
+*.jpg
+*.jpeg
+*.png
+data/
