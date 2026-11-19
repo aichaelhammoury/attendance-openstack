@@ -1,0 +1,159 @@
+openapi: 3.0.3
+info:
+  title: notification-service
+  version: 1.1.0
+  description: |
+    Envoi d'e-mails (SMTP ; Mailtrap pour les tests) — T29.
+    Aucune notification n'est déclenchée par REST : tout vient de Kafka.
+      - attendance.generated → e-mail à l'enseignant : « la liste de la séance est prête »
+      - notification.send    → message demandé par un autre service (échec de reconnaissance,
+                               photo de référence rejetée, confirmation d'effacement RGPD…)
+      - Bonus : alerte aux étudiants absents plusieurs fois
+
+    L'API REST sert à consulter l'historique et à relancer un envoi échoué.
+    L'historique ne garde que l'adresse masquée (h***@ensa.ac.ma), supprimée après 90 jours.
+servers:
+  - url: https://{gateway}/api/notifications
+    variables:
+      gateway:
+        default: presence.ensa.local
+tags:
+  - name: Notifications
+security:
+  - bearerAuth: []
+
+paths:
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Historique (admin ; un teacher voit les siennes)
+      parameters:
+        - name: template
+          in: query
+          schema: { $ref: '#/components/schemas/Template' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, SENT, FAILED] }
+        - name: session_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /notifications/{notification_id}:
+    parameters:
+      - $ref: '#/components/parameters/NotificationId'
+    get:
+      tags: [Notifications]
+      summary: Détail d'une notification
+      responses:
+        '200':
+          description: Notification
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /notifications/{notification_id}/retry:
+    parameters:
+      - $ref: '#/components/parameters/NotificationId'
+    post:
+      tags: [Notifications]
+      summary: Relancer un envoi en échec (admin)
+      responses:
+        '202':
+          description: Envoi relancé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: La notification n'est pas en état FAILED
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: Serveur SMTP indisponible
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    NotificationId:
+      name: notification_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    Template:
+      type: string
+      enum: [ATTENDANCE_READY, RECOGNITION_FAILED, REFERENCE_PHOTO_REJECTED, BIOMETRICS_ERASED, REPEATED_ABSENCE]
+
+    Notification:
+      type: object
+      required: [id, template, recipient_masked, status, source_event_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        template: { $ref: '#/components/schemas/Template' }
+        channel: { type: string, enum: [EMAIL] }
+        recipient_masked: { type: string, example: 'p***@ensa.ac.ma' }
+        subject: { type: string, example: 'Liste de présence prête — ASC-GI4 — 19/11/2026' }
+        status: { type: string, enum: [PENDING, SENT, FAILED] }
+        attempts: { type: integer }
+        last_error: { type: string, nullable: true }
+        session_id: { type: string, format: uuid, nullable: true }
+        source_event_id:
+          type: string
+          format: uuid
+          description: event_id Kafka d'origine (sert aussi à ignorer les doublons)
+        created_at: { type: string, format: date-time }
+        sent_at: { type: string, format: date-time, nullable: true }
+
+    Problem:
+      type: object
+      description: Erreur au format RFC 7807
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+
+  responses:
+    Unauthorized:
+      description: JWT absent, expiré ou invalide
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Rôle insuffisant
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
