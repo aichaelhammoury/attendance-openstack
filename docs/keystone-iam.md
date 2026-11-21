@@ -40,6 +40,9 @@ Les mots de passe sont générés au hasard et gardés dans
 - 8 utilisateurs × 2 tests = 16 OK, code de sortie 0.
 - Test du test : avec `admin` sur `user-e`, le script affiche bien
   « ECHEC peut lister les users : user-e ».
+-  Vérification Horizon : connecté en `user-b`, seul le projet `attendance` est visible
+  et seul son propre compte apparaît dans Identity → Users (pas de panneau Admin)
+
 
 ## Limites et suite
 - Testé sur le DevStack de B. À relancer sur le DevStack de l'équipe quand T06 sera fini.
