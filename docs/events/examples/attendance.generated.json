@@ -1,0 +1,22 @@
+{
+  "event_id": "b4d5e6f7-0819-42a3-b4c5-d6e7f8091a2b",
+  "event_type": "attendance.generated",
+  "version": 1,
+  "occurred_at": "2026-11-19T08:43:00Z",
+  "producer": "attendance-service",
+  "data": {
+    "session_id": "3f0c2a8e-6b1d-4c7e-9a52-1d8e4b7c9f10",
+    "module_code": "ASC-GI4",
+    "module_name": "Architecture et services cloud",
+    "date": "2026-11-19",
+    "start_time": "08:30",
+    "teacher_email": "prof.exemple@ensa.ac.ma",
+    "present": 1,
+    "absent": 1,
+    "flagged": 0,
+    "unknown_faces": 2,
+    "absent_student_ids": [
+      "c2d4e6f8-1a3b-4c5d-8e7f-9a0b1c2d3e4f"
+    ]
+  }
+}
