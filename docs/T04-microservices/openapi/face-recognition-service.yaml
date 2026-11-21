@@ -149,11 +149,11 @@ components:
           type: string
           description: Modèle d'embedding retenu en T08 (lien Hugging Face)
         model_version: { type: string, description: Enregistrée avec chaque embedding }
-        embedding_dim: { type: integer, example: 512 }
+        embedding_dim: { type: integer, example: 128 }
         threshold:
           type: number
           description: Similarité cosinus minimale, réglée en T33
-          example: 0.6
+          example: 0.363
         loaded_at: { type: string, format: date-time }
 
     JobStatus:

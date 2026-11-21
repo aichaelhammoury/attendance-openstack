@@ -84,12 +84,16 @@ components:
       contentType: application/octet-stream
       headers:
         type: object
-        required: [event_id, session_id, photo_id, content_type, uploaded_by, timestamp]
+        required: [event_id, event_type, version, session_id, photo_id, content_type, uploaded_by, timestamp]
         properties:
           event_id: { type: string, format: uuid }
+          event_type: { type: string, const: photo.uploaded }
+          version: { type: string, const: '1' }
           session_id: { type: string, format: uuid }
           photo_id: { type: string, format: uuid }
           content_type: { type: string, enum: [image/jpeg, image/png] }
+          size_bytes: { type: string, description: Taille en octets (≤ 8388608) }
+          sha256: { type: string, description: Empreinte vérifiée par le storage-worker }
           uploaded_by: { type: string, description: ID Keystone de l'enseignant }
           timestamp: { type: string, format: date-time }
           traceparent: { type: string }
@@ -114,6 +118,8 @@ components:
                   photo_id: { type: string, format: uuid }
                   swift_container: { type: string, example: class-photos }
                   object_name: { type: string, example: '3f0c…/7b1e….jpg' }
+                  content_type: { type: string, enum: [image/jpeg, image/png] }
+                  size_bytes: { type: integer, maximum: 8388608 }
                   uploaded_by: { type: string }
                   timestamp: { type: string, format: date-time }
                   candidate_student_ids:
@@ -140,7 +146,7 @@ components:
                     type: string
                     description: Si FAILED — SWIFT_READ_ERROR, INVALID_IMAGE, NO_FACE_DETECTED, MODEL_ERROR
                   model_version: { type: string }
-                  threshold: { type: number, example: 0.6 }
+                  threshold: { type: number, example: 0.363 }
                   faces_detected: { type: integer, example: 28 }
                   recognized:
                     type: array

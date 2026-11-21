@@ -136,4 +136,5 @@ Format RFC 7807 (`application/problem+json`) :
 - **JWT signé par auth-service** au lieu de renvoyer directement le token Keystone. T17 ne tranche pas ; ce choix évite que chaque requête rappelle Keystone. C'est à valider par B.
 - **2 topics ajoutés** à la liste de T09 (`reference.photo.uploaded`, `biometrics.erased`). Ils sont à ajouter dans les manifests Strimzi (T14).
 - **L'image passe dans Kafka** (`photo.uploaded`), comme le décrivent T21 et T24. Il faut augmenter la taille maximale des messages dans Strimzi.
-- **Valeurs supposées** : embedding de dimension 512 (dépend du modèle choisi en T08), seuil 0.6 (à régler en T33), rétention des photos de classe 30 jours (métadonnée `retention-days` de T11).
+- **Modèle** : T08 a retenu YuNet + SFace, donc embedding de dimension 128 et seuil cosinus initial 0,363 (à régler en T33). Schémas JSON détaillés des événements : `docs/events` (T09).
+- **Valeur supposée** : rétention des photos de classe 30 jours (métadonnée `retention-days` de T11).
