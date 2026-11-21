@@ -36,7 +36,7 @@ session,,data/sessions/classe.jpg,P01;P02
 ## 3. Lancer le benchmark et remplir le tableau
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/benchmark_faces.py data/facer-classroom data/models data/t08-manifest.csv | Set-Content data/t08-resultats.json
+.\.venv\Scripts\python.exe scripts/run_yunet_sface.py data/facer-classroom data/models data/t08-manifest.csv | Set-Content data/t08-resultats.json
 Get-ChildItem data/models/*.onnx | Get-FileHash -Algorithm SHA256
 git -C data/facer-classroom rev-parse HEAD
 ```
