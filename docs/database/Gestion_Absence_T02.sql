@@ -1,3 +1,5 @@
+CREATE EXTENSION IF NOT EXISTS vector;
+
 CREATE TABLE "students" (
   "id" serial PRIMARY KEY,
   "cne" varchar(20) UNIQUE NOT NULL,
@@ -150,3 +152,9 @@ ALTER TABLE "class_photos" ADD FOREIGN KEY ("session_id") REFERENCES "sessions" 
 ALTER TABLE "attendance" ADD FOREIGN KEY ("session_id") REFERENCES "sessions" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "attendance" ADD FOREIGN KEY ("student_id") REFERENCES "students" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+
+ALTER TABLE "attendance"
+  ADD CONSTRAINT chk_attendance_status CHECK (status IN ('P', 'A'));
+
+ALTER TABLE "attendance"
+  ADD CONSTRAINT chk_attendance_confidence CHECK (confidence BETWEEN 0 AND 1);
