@@ -35,4 +35,5 @@ Thumbs.db
 *.jpg
 *.jpeg
 *.png
+!docs/captures/**/*.png
 data/
