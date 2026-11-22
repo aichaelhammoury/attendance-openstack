@@ -150,4 +150,4 @@ Chaque membre suit ce guide sur son PC et lance `bash scripts/check-env-local.sh
 | B | | | | |
 | C | | | | |
 | D | | | | |
-| E | | | | |
+| E | Windows 11 Pro, Docker Desktop 29.9.3 | 22/11/2026 | ✅ 15 OK, 0 KO | 2 corrections Git Bash intégrées (voir ai-prompts.md) |
