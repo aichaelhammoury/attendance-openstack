@@ -21,3 +21,14 @@ D – Topics et événements Kafka (T09) — Obligatoire
 2. Écrire un schéma JSON par événement (ex. photo.stored = session_id, swift_container, object_name, uploaded_by, timestamp).
 3. (corrigé) Partitions : 6 pour photo.stored (au moins autant que le maximum de pods de reconnaissance, 5) et 3 pour les autres. Clé de message : session_id, pour garder l'ordre par séance.] »
 - Utilisation : scripts de création Keystone, tests de moindre privilège, tableau des droits.
+
+## T01 – Besoins, hôte et architecture v1
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T01 (rôle A) : lister les services
+  OpenStack exigés (Keystone, Nova, Neutron, Glance, Swift, Heat), vérifier
+  que l'hôte DevStack respecte les exigences (8 vCPU, 32 Go de RAM, 150 Go
+  de disque, version d'Ubuntu supportée), vérifier la virtualisation
+  imbriquée, établir un budget RAM et dessiner le schéma d'architecture v1. »
+- Utilisation : commandes de vérification de l'hôte, document de besoins,
+  budget RAM, génération du schéma d'architecture v1 (fichier draw.io).
