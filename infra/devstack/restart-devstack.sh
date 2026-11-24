@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# T06 – Remettre DevStack en marche après un redémarrage de WSL ou de Windows.
+# Lancer dans WSL (utilisateur wassima) : bash infra/devstack/restart-devstack.sh
+# Relançable sans risque : chaque étape vérifie l'état avant d'agir.
+# Code de sortie : 0 si tout fonctionne, 1 sinon.
+set -uo pipefail
+
+STACKENV=/opt/stack/devstack/.stackenv
+SWIFT_IMG=/opt/stack/data/swift/drives/images/swift.img
+SWIFT_MNT=/opt/stack/data/swift/drives/sdb1
+PUBLIC_BRIDGE="${PUBLIC_BRIDGE:-br-ex}"
+PUBLIC_GW="${PUBLIC_GW:-172.24.4.1/24}"     # passerelle du sous-réseau public-subnet
+ADMIN_CLOUD="${ADMIN_CLOUD:-devstack-admin}"
+
+for v in $(compgen -e | grep '^OS_' || true); do unset "$v"; done
+ERRORS=0; RESTART_ALL=0; RESTART_SWIFT=0
+ok ()  { echo "  OK   $*"; }
+fix () { echo "  FIX  $*"; }
+bad () { echo "  ERR  $*"; ERRORS=$((ERRORS + 1)); }
+osc () { openstack --os-cloud "$ADMIN_CLOUD" "$@" 2>/dev/null; }
+
+sudo -v || exit 1
+
+echo "== 1. systemd (démarre les services devstack@ tout seul) =="
+state=$(timeout 180 systemctl is-system-running --wait 2>/dev/null)
+case "$state" in
+  running|degraded) ok "systemd : $state" ;;
+  *) bad "systemd : ${state:-inconnu} (vérifier [boot] systemd=true dans /etc/wsl.conf)"; exit 1 ;;
+esac
+
+echo "== 2. Adresse IP enregistrée par DevStack =="
+HOST_IP="${HOST_IP:-$(sudo grep -E '^HOST_IP=' "$STACKENV" 2>/dev/null | cut -d= -f2)}"
+if [ -z "$HOST_IP" ]; then
+  bad "HOST_IP introuvable dans $STACKENV (relancer avec HOST_IP=<ip> bash $0)"; exit 1
+fi
+if ip -4 addr show | grep -q "inet $HOST_IP/"; then
+  ok "$HOST_IP est bien présente"
+else
+  fix "WSL a changé d'IP (actuelle : $(hostname -I | awk '{print $1}')) : ajout de $HOST_IP en alias"
+  sudo ip addr add "$HOST_IP/32" dev lo && RESTART_ALL=1 || bad "impossible d'ajouter $HOST_IP"
+fi
+
+echo "== 3. Disque Swift (fichier loop) =="
+if mountpoint -q "$SWIFT_MNT"; then
+  ok "$SWIFT_MNT monté"
+elif sudo mount -t xfs -o loop,noatime,nodiratime,logbufs=8 "$SWIFT_IMG" "$SWIFT_MNT"; then
+  fix "$SWIFT_IMG monté sur $SWIFT_MNT"; RESTART_SWIFT=1
+else
+  bad "montage du disque Swift impossible"
+fi
+
+echo "== 4. Pont public $PUBLIC_BRIDGE (IP flottantes) =="
+if ! ip link show "$PUBLIC_BRIDGE" >/dev/null 2>&1; then
+  bad "$PUBLIC_BRIDGE absent (Open vSwitch démarré ?)"
+else
+  if ip link show "$PUBLIC_BRIDGE" | head -1 | grep -q '[<,]UP[,>]'; then
+    ok "$PUBLIC_BRIDGE activé"
+  else
+    sudo ip link set "$PUBLIC_BRIDGE" up && fix "$PUBLIC_BRIDGE activé"
+  fi
+  if ip -4 addr show "$PUBLIC_BRIDGE" | grep -q "inet ${PUBLIC_GW%/*}/"; then
+    ok "passerelle ${PUBLIC_GW%/*} présente"
+  else
+    sudo ip addr add "$PUBLIC_GW" dev "$PUBLIC_BRIDGE" && fix "passerelle $PUBLIC_GW ajoutée"
+  fi
+fi
+
+echo "== 5. Redémarrage des services si nécessaire =="
+if [ "$RESTART_ALL" = 1 ]; then
+  for s in openvswitch-switch ovn-central ovn-host; do
+    systemctl cat "$s" >/dev/null 2>&1 && sudo systemctl restart "$s" && fix "$s redémarré"
+  done
+  sudo systemctl restart 'devstack@*' && fix "services devstack@ redémarrés (nouvelle IP)"
+elif [ "$RESTART_SWIFT" = 1 ]; then
+  sudo systemctl restart 'devstack@s-*' && fix "services Swift redémarrés"
+fi
+failed=$(systemctl list-units 'devstack@*' --state=failed --no-legend --plain | awk '{print $1}')
+if [ -n "$failed" ]; then
+  fix "relance des services en échec : $(echo $failed)"
+  sudo systemctl restart $failed
+fi
+ok "$(systemctl list-units 'devstack@*' --state=active --no-legend | wc -l) services devstack@ actifs"
+
+echo "== 6. Vérifications =="
+for _ in $(seq 1 24); do osc token issue >/dev/null && break; sleep 5; done
+osc token issue >/dev/null && ok "Keystone répond" || bad "Keystone ne répond pas"
+check_list () {  # check_list <nom> <valeur attendue> <commande openstack...>
+  local name="$1" want="$2" out; shift 2
+  out=$(osc "$@")
+  if [ -z "$out" ]; then bad "$name : pas de réponse"
+  elif grep -qvx "$want" <<< "$out"; then bad "$name : $(grep -vcx "$want" <<< "$out") élément(s) hors service"
+  else ok "$name : tout est $want"; fi
+}
+check_list "Nova (services)"   up   compute service list -f value -c State
+check_list "Neutron (agents)"  True network agent list -f value -c Alive
+osc container list >/dev/null && ok "Swift répond" || bad "Swift ne répond pas"
+check_list "Heat (moteurs)"     up   orchestration service list -f value -c Status
+code=$(curl -s -o /dev/null -w '%{http_code}' "http://$HOST_IP/dashboard/")
+case "$code" in 200|302) ok "Horizon répond ($code)" ;; *) bad "Horizon : code HTTP $code" ;; esac
+
+echo
+if [ "$ERRORS" = 0 ]; then echo "Résultat : DevStack est opérationnel."; exit 0; fi
+echo "Résultat : $ERRORS problème(s). Voir docs/devstack-install.md, section Redémarrage."
+exit 1

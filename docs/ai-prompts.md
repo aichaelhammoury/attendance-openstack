@@ -21,3 +21,12 @@ D – Topics et événements Kafka (T09) — Obligatoire
 2. Écrire un schéma JSON par événement (ex. photo.stored = session_id, swift_container, object_name, uploaded_by, timestamp).
 3. (corrigé) Partitions : 6 pour photo.stored (au moins autant que le maximum de pods de reconnaissance, 5) et 3 pour les autres. Clé de message : session_id, pour garder l'ordre par séance.] »
 - Utilisation : scripts de création Keystone, tests de moindre privilège, tableau des droits.
+
+## T06 – Installer DevStack
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Valider T06 : vérifier l'installation de DevStack (local.conf, services,
+  tls-proxy), documenter les corrections, la sauvegarde, la procédure de redémarrage
+  et l'accès de l'équipe. »
+- Utilisation : diagnostic de l'hôte, docs/devstack-install.md, local.conf.example,
+  script restart-devstack.sh.
