@@ -21,3 +21,9 @@ D – Topics et événements Kafka (T09) — Obligatoire
 2. Écrire un schéma JSON par événement (ex. photo.stored = session_id, swift_container, object_name, uploaded_by, timestamp).
 3. (corrigé) Partitions : 6 pour photo.stored (au moins autant que le maximum de pods de reconnaissance, 5) et 3 pour les autres. Clé de message : session_id, pour garder l'ordre par séance.] »
 - Utilisation : scripts de création Keystone, tests de moindre privilège, tableau des droits.
+
+## T07 – IAM Keystone (améliorations après revue)
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Applique sur la branche T07 de Wassima toutes les améliorations de la revue (enforce_new_defaults, tests de moindre privilège, exit 1, mots de passe hors ligne de commande) et garde les points solides de la PR #6. Rester dans le périmètre du Sprint 02 (Swift/ACL = Sprint 03). »
+- Utilisation : scripts t07-keystone.sh / t07-tests.sh et documentation t07-iam-keystone.md.
