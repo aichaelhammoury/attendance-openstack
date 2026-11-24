@@ -64,7 +64,52 @@ container_write = "swift-writer"
 
 ## Preuves (sortie de t07-tests.sh)
 ```text
-(colle ici la sortie complète du script de test, lancé sur le DevStack de l'équipe)
+$ export SVC_PASSWORD='***'
+$ SKIP_SWIFT=1 bash infra/keystone/t07-tests.sh ; echo "code de sortie : $?"
+== 1. Un jeton par utilisateur ==
+user-a           token issue                                  attendu=OK    obtenu=OK    OK
+user-b           token issue                                  attendu=OK    obtenu=OK    OK
+user-c           token issue                                  attendu=OK    obtenu=OK    OK
+user-d           token issue                                  attendu=OK    obtenu=OK    OK
+user-e           token issue                                  attendu=OK    obtenu=OK    OK
+teacher-demo     token issue                                  attendu=OK    obtenu=OK    OK
+svc-storage      token issue                                  attendu=OK    obtenu=OK    OK
+svc-recognition  token issue                                  attendu=OK    obtenu=OK    OK
+svc-cicd         token issue                                  attendu=OK    obtenu=OK    OK
+== 2. Keystone : seul admin gère les utilisateurs ==
+user-a           user list                                    attendu=REFUS obtenu=REFUS OK
+user-b           user list                                    attendu=REFUS obtenu=REFUS OK
+user-c           user list                                    attendu=REFUS obtenu=REFUS OK
+user-d           user list                                    attendu=REFUS obtenu=REFUS OK
+user-e           user list                                    attendu=REFUS obtenu=REFUS OK
+teacher-demo     user list                                    attendu=REFUS obtenu=REFUS OK
+svc-storage      user list                                    attendu=REFUS obtenu=REFUS OK
+svc-recognition  user list                                    attendu=REFUS obtenu=REFUS OK
+svc-cicd         user list                                    attendu=REFUS obtenu=REFUS OK
+== 3. Moindre privilège (Nova / Neutron) ==
+user-a           network create t07-test-member               attendu=OK    obtenu=OK    OK
+user-e           network create t07-test-member-e             attendu=OK    obtenu=OK    OK
+svc-cicd         network create t07-test-cicd                 attendu=OK    obtenu=OK    OK
+user-b           server list                                  attendu=OK    obtenu=OK    OK
+user-c           server list                                  attendu=OK    obtenu=OK    OK
+user-b           network create t07-test-reader-b             attendu=REFUS obtenu=REFUS OK
+user-c           network create t07-test-reader-c             attendu=REFUS obtenu=REFUS OK
+teacher-demo     server list                                  attendu=REFUS obtenu=REFUS OK
+svc-storage      server list                                  attendu=REFUS obtenu=REFUS OK
+svc-recognition  server list                                  attendu=REFUS obtenu=REFUS OK
+== 4. Swift : ignoré (SKIP_SWIFT=1) ==
+
+Résultat : tous les tests sont conformes.
+code de sortie : 0
+```
+
+Partie Swift lancée avec SKIP_SWIFT=1 : en attente de l'alignement de T11 (conteneurs dans attendance, ACL swift-writer / swift-reader).
+
+Test du test (`admin` donné temporairement à `user-e`, puis retiré) :
+
+```text
+user-e           user list                                    attendu=REFUS obtenu=OK    ECART !
+code : 1
 ```
 
 Contributions : version initiale Wassima ; améliorations reprises de la PR #6 (Salma) :
