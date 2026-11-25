@@ -3,7 +3,7 @@
 ## 1. Résumé
 | Élément | Valeur |
 |---|---|
-| Hôte | PC Windows (DESKTOP-5FNVDTC), DevStack dans **WSL2**, Ubuntu 24.04.5 LTS |
+| Hôte | PC Windows (DESKTOP-5FNVDTC), DevStack dans **WSL2**, distribution `Ubuntu-24.04` (Ubuntu 24.04.5 LTS) |
 | Ressources WSL | 16 vCPU, 20 Go de RAM + 8 Go de swap (`C:\Users\user\.wslconfig`) |
 | DevStack | branche `master`, commit `1d2fc21b` (2026-10-12), version 2027.1 |
 | Utilisateur | `stack` (uid 1001), dossier `/opt/stack/devstack` |
@@ -63,19 +63,23 @@ et T11 (Terraform), et refaire le chiffrement Swift (T11).
 ## 6. Sauvegarde
 L'hôte est WSL2 : une sauvegarde complète de la distribution joue le rôle de snapshot. Dans **PowerShell** :
 ```powershell
-wsl -l -v                                   # nom exact de la distribution
+wsl -d Ubuntu-24.04 -- test -d /opt/stack/devstack   # code 0 = bonne distribution
 wsl --shutdown
 New-Item -ItemType Directory -Force C:\wsl-backup
-wsl --export <distribution> C:\wsl-backup\devstack-AAAA-MM-JJ.tar
+wsl --export Ubuntu-24.04 C:\wsl-backup\devstack-Ubuntu-24.04-AAAA-MM-JJ.tar
 ```
-Restauration : `wsl --import devstack-restore C:\wsl\devstack-restore C:\wsl-backup\devstack-AAAA-MM-JJ.tar`.
+⚠️ Toujours nommer la distribution (`Ubuntu-24.04`) : un premier export fait sur une autre distribution
+(`Ubuntu`, sans DevStack) ne faisait que 1,5 Go.
+
+Restauration : `wsl --import devstack-restore C:\wsl\devstack-restore C:\wsl-backup\devstack-Ubuntu-24.04-AAAA-MM-JJ.tar`,
+puis `wsl -d devstack-restore` et `bash infra/devstack/restart-devstack.sh`.
 
 La sauvegarde contient aussi `/etc/swift/keymaster.conf` (clé de chiffrement Swift, T11) : sans elle, les
 photos chiffrées sont illisibles. Ne jamais mettre cette clé, ni `local.conf`, ni `clouds.yaml` dans Git.
 
 | Sauvegarde | Date | Testée |
 |---|---|---|
-| `wsl --export` | à faire | non |
+| `wsl --export Ubuntu-24.04` → `C:\wsl-backup\devstack-Ubuntu-24.04-2026-11-25.tar` (10,6 Go) | 2026-11-25 | export réussi ; restauration non testée |
 
 ## 7. Redémarrage (WSL ou Windows)
 DevStack supporte mal les redémarrages. Constaté le 2026-11-24 (WSL redémarré à 18:01) :
@@ -84,7 +88,7 @@ DevStack supporte mal les redémarrages. Constaté le 2026-11-24 (WSL redémarr�
   cette IP (`HOST_IP` non fixé) ;
 - ❌ `br-ex` (pont des IP flottantes) est **DOWN et sans adresse** : plus de route vers 172.24.4.0/24.
 
-**Procédure** : ouvrir un terminal WSL (et le laisser ouvert : WSL s'arrête quand plus rien ne tourne), puis :
+**Procédure** : ouvrir la distribution avec `wsl -d Ubuntu-24.04` (et laisser le terminal ouvert : WSL s'arrête quand plus rien ne tourne), puis :
 ```bash
 bash infra/devstack/restart-devstack.sh
 ```
@@ -98,7 +102,7 @@ Le script (relançable sans risque) :
 
 | Test de la procédure | Date | Résultat |
 |---|---|---|
-| `wsl --shutdown` puis script | à faire | — |
+| `wsl --shutdown`, `wsl -d Ubuntu-24.04`, puis script | 2026-11-25 | ✅ code 0 : systemd `running`, IP 172.20.208.98 inchangée, disque Swift monté, **br-ex réparé** (activé + passerelle 172.24.4.1/24), 23 services actifs, Keystone/Nova/Neutron/Swift/Heat OK, Horizon 302 |
 
 ## 8. Accès pour l'équipe
 - **Logins** : un compte par membre (`user-a` … `user-e`), créés par T07 ; mots de passe transmis individuellement.
@@ -117,5 +121,30 @@ Le script (relançable sans risque) :
 | 2. tls-proxy | ⏳ tentative après la sauvegarde (section 5) |
 | 3. Corrections documentées | ✅ section 4 |
 | 4. `openstack service list` et Horizon | ✅ |
-| 5. Sauvegarde et procédure de redémarrage | 🔄 procédure et script écrits ; sauvegarde et test à faire |
+| 5. Sauvegarde et procédure de redémarrage | ✅ sauvegarde du 2026-11-25 (10,6 Go) ; redémarrage testé avec succès |
 | 6. Accès et logins | 🔄 logins faits (T07) ; accès réseau à valider avec l'équipe |
+
+Sortie du test de redémarrage (2026-11-25, après `wsl --shutdown`) :
+```text
+== 1. systemd (démarre les services devstack@ tout seul) ==
+  OK   systemd : running
+== 2. Adresse IP enregistrée par DevStack ==
+  OK   172.20.208.98 est bien présente
+== 3. Disque Swift (fichier loop) ==
+  OK   /opt/stack/data/swift/drives/sdb1 monté
+== 4. Pont public br-ex (IP flottantes) ==
+  FIX  br-ex activé
+  FIX  passerelle 172.24.4.1/24 ajoutée
+== 5. Redémarrage des services si nécessaire ==
+  OK   23 services devstack@ actifs
+== 6. Vérifications ==
+  OK   Keystone répond
+  OK   Nova (services) : tout est up
+  OK   Neutron (agents) : tout est True
+  OK   Swift répond
+  OK   Heat (moteurs) : tout est up
+  OK   Horizon répond (302)
+
+Résultat : DevStack est opérationnel.
+code de sortie : 0
+```
