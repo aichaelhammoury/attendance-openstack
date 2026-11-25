@@ -32,3 +32,11 @@ D – Topics et événements Kafka (T09) — Obligatoire
   imbriquée, établir un budget RAM et dessiner le schéma d'architecture v1. »
 - Utilisation : commandes de vérification de l'hôte, document de besoins,
   budget RAM, génération du schéma d'architecture v1 (fichier draw.io).
+## T06 – Installer DevStack
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Valider T06 : vérifier l'installation de DevStack (local.conf, services,
+  tls-proxy), documenter les corrections, la sauvegarde, la procédure de redémarrage
+  et l'accès de l'équipe. »
+- Utilisation : diagnostic de l'hôte, docs/devstack-install.md, local.conf.example,
+  script restart-devstack.sh.
