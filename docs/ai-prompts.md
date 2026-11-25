@@ -27,3 +27,11 @@ D – Topics et événements Kafka (T09) — Obligatoire
 - Outil : Claude
 - Prompt : « Applique sur la branche T07 de Wassima toutes les améliorations de la revue (enforce_new_defaults, tests de moindre privilège, exit 1, mots de passe hors ligne de commande) et garde les points solides de la PR #6. Rester dans le périmètre du Sprint 02 (Swift/ACL = Sprint 03). »
 - Utilisation : scripts t07-keystone.sh / t07-tests.sh et documentation t07-iam-keystone.md.
+## T06 – Installer DevStack
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Valider T06 : vérifier l'installation de DevStack (local.conf, services,
+  tls-proxy), documenter les corrections, la sauvegarde, la procédure de redémarrage
+  et l'accès de l'équipe. »
+- Utilisation : diagnostic de l'hôte, docs/devstack-install.md, local.conf.example,
+  script restart-devstack.sh.
