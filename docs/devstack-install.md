@@ -86,7 +86,8 @@ DevStack supporte mal les redémarrages. Constaté le 2026-11-24 (WSL redémarr�
 - ✅ systemd relance les 23 services `devstack@` ; le disque Swift est monté ;
 - ✅ WSL a gardé son IP (172.20.208.98), mais **ce n'est pas garanti** : toutes les URL des services contiennent
   cette IP (`HOST_IP` non fixé) ;
-- ❌ `br-ex` (pont des IP flottantes) est **DOWN et sans adresse** : plus de route vers 172.24.4.0/24.
+- ❌ `br-ex` (pont des IP flottantes) est **DOWN et sans adresse** : plus de route vers 172.24.4.0/24 ;
+- ❌ la règle **NAT** des IP flottantes vers Internet n'existe pas (constaté le 2026-11-25) : les VM ne peuvent pas joindre Internet.
 
 **Procédure** : ouvrir la distribution avec `wsl -d Ubuntu-24.04` (et laisser le terminal ouvert : WSL s'arrête quand plus rien ne tourne), puis :
 ```bash
@@ -96,7 +97,7 @@ Le script (relançable sans risque) :
 1. attend la fin du démarrage de systemd ;
 2. si WSL a changé d'IP, remet l'ancienne (`HOST_IP` de `/opt/stack/devstack/.stackenv`) en alias et redémarre les services ;
 3. remonte le disque Swift s'il ne l'est pas ;
-4. réactive `br-ex` avec la passerelle `172.24.4.1/24` ;
+4. réactive `br-ex` avec la passerelle `172.24.4.1/24`, puis ajoute le NAT `172.24.4.0/24` vers l'interface de sortie de WSL (+ `ip_forward`, règles FORWARD) ;
 5. relance les services `devstack@` en échec ;
 6. vérifie Keystone, Nova, Neutron, Swift, Heat et Horizon (code de sortie 0 = tout fonctionne).
 
