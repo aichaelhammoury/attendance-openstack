@@ -2,7 +2,7 @@
 
 Responsable : E. Prérequis : DevStack installé par A (T06), projet `attendance` et compte `user-e` créés par B (T07).
 
-> **État** : le script est écrit, mais **pas encore exécuté** sur le DevStack de l'équipe. Les sections marquées _(à compléter)_ seront remplies après l'exécution.
+> **État (25/11/2026)** : script exécuté sur le DevStack de l'équipe (PC de A, DevStack dans WSL2), depuis le PC de E via Tailscale, avec `user-e`. Réseau, routeur, security group et VM créés du premier coup ; SSH et accès Internet de la VM validés (résultats en section 5).
 
 ## 1. Ce qui est créé
 
@@ -90,38 +90,64 @@ ssh cirros@<IP flottante>        # depuis le PC (ou depuis l'hôte DevStack)
 ping -c 3 8.8.8.8
 ```
 
-### Résultats _(à compléter)_
+### Accès depuis le PC de E (constat du 25/11)
+
+DevStack tourne dans WSL2 : le catalogue Keystone annonce l'adresse interne de WSL (`172.20.208.98`), injoignable par Tailscale. Seule l'adresse Tailscale de l'hôte (`100.121.161.27`) répond. Côté client, on force donc cette adresse pour chaque service dans `~/.config/openstack/clouds.yaml` (hors Git ; le mot de passe est dans `secure.yaml`, droits 600) :
+
+```yaml
+clouds:
+  attendance-e:
+    auth:
+      auth_url: http://100.121.161.27/identity
+      username: user-e
+      project_name: attendance
+      user_domain_name: Default
+      project_domain_name: Default
+    region_name: RegionOne
+    interface: public
+    identity_api_version: 3
+    identity_endpoint_override: http://100.121.161.27/identity
+    network_endpoint_override: http://100.121.161.27/networking
+    compute_endpoint_override: http://100.121.161.27/compute/v2.1
+    image_endpoint_override: http://100.121.161.27/image
+```
+
+Puis `export OS_CLOUD=attendance-e` avant `bash infra/network/setup.sh`. Rien n'est modifié sur le DevStack.
+Les IP flottantes (`172.24.4.0/24`) restent internes à WSL : le test SSH se fait depuis l'hôte DevStack.
+
+### Résultats
 
 | Test | Résultat | Date |
 | --- | --- | --- |
-| `openstack token issue` avec `user-e` | | |
-| Réseau, sous-réseau et routeur créés | | |
-| Security group : 3 règles entrantes | | |
-| VM `ACTIVE`, IP flottante : `172.24.4.__` | | |
-| SSH depuis le PC de E | | |
-| `ping 8.8.8.8` depuis la VM | | |
-| VM supprimée (`--delete-vm`) | | |
+| `openstack token issue` avec `user-e` (depuis le PC de E, via Tailscale) | ✅ jeton obtenu, projet `attendance` | 25/11/2026 |
+| Vérifications préalables | ✅ réseau externe `public` (172.24.4.0/24), image `cirros-0.6.3-x86_64-disk`, flavor `m1.tiny` ; `10.0.0.0/24` libre (autres sous-réseaux : 172.24.4.0/24, 192.168.233.0/24) | 25/11/2026 |
+| Réseau, sous-réseau et routeur créés | ✅ `private-net` / `private-subnet` 10.0.0.0/24 ; `attendance-router` ACTIVE, passerelle `public`, interface 10.0.0.1 | 25/11/2026 |
+| Security group : 3 règles entrantes | ✅ TCP 22, 443, 6443 depuis 0.0.0.0/0 | 25/11/2026 |
+| VM `ACTIVE`, IP flottante : `172.24.4.107` | ✅ `test-vm` (CirrOS, m1.tiny), IP privée 10.0.0.254 ; journal de démarrage : bail DHCP, route par défaut via 10.0.0.1, métadonnées OK, sshd démarré | 25/11/2026 |
+| SSH depuis le PC de E | ❌ direct impossible (IP flottante interne à WSL2, voir ci-dessus) → ✅ SSH depuis l'hôte DevStack (WSL de A), en partage d'écran avec E | 25/11/2026 |
+| `ping 8.8.8.8` depuis la VM | ✅ 3 paquets envoyés, 3 reçus, 0 % de perte (rtt moyen 52,7 ms) | 25/11/2026 |
+| VM supprimée (`--delete-vm`) | ⏳ à faire au prochain démarrage de DevStack (WSL arrêté juste après le test) | |
 
-## 6. Captures d'écran _(à compléter)_
+## 6. Captures d'écran
 
-Les captures vont dans `docs/captures/reseau/`. Les `.png` de ce dossier sont autorisés par `.gitignore`. Ne capturer **aucune** photo de personne ni aucun mot de passe.
+Les captures sont dans `docs/captures/reseau/`. Aucune photo de personne ni aucun mot de passe n'y apparaît.
 
 | Fichier | Contenu |
 | --- | --- |
-| `01-horizon-topologie.png` | Horizon → Project → Network → Network Topology |
-| `02-security-group.png` | Les 3 règles de `attendance-sg` |
-| `03-vm-active.png` | Horizon → Instances : `test-vm` Active avec son IP flottante |
-| `04-ssh-ping.png` | Terminal : connexion SSH + `ping 8.8.8.8` réussi |
-| `05-vm-supprimee.png` | Liste des instances vide après suppression |
+| `01-reseaux.png` | Horizon → Réseau → Réseaux : `private-net` 10.0.0.0/24, `public`, `shared` |
+| `02-security-groups.png` | Horizon → Groupes de sécurité : `attendance-sg` « T10 : SSH, HTTPS, API Kubernetes » |
+| `03-vm-active.png` | Horizon → Instances : `test-vm` Active, 10.0.0.254 + 172.24.4.107, clé `attendance-e` |
+| `04-topologie.png` | Horizon → Topologie : `public` → `attendance-router` (10.0.0.1) → `private-net` → `test-vm` |
+| `05-routeur.png` | Détail de `attendance-router` : Active, interface 10.0.0.1 |
+| `06-ssh-ping.png` | Terminal de l'hôte DevStack : `ssh cirros@172.24.4.107` puis `ping -c 3 8.8.8.8` (0 % de perte) |
 
-<!-- Décommenter une fois les captures ajoutées :
-![Topologie](captures/reseau/01-horizon-topologie.png)
-![Security group](captures/reseau/02-security-group.png)
+![Topologie](captures/reseau/04-topologie.png)
+![Réseaux](captures/reseau/01-reseaux.png)
+![Security groups](captures/reseau/02-security-groups.png)
 ![VM active](captures/reseau/03-vm-active.png)
-![SSH et ping](captures/reseau/04-ssh-ping.png)
-![VM supprimée](captures/reseau/05-vm-supprimee.png)
--->
+![Routeur](captures/reseau/05-routeur.png)
+![SSH et ping](captures/reseau/06-ssh-ping.png)
 
 ## 7. Étape 16 : libérer la RAM
 
-Une fois les preuves prises : `bash infra/network/setup.sh --delete-vm`. Le réseau, le routeur et le security group sont **gardés**. Ils resserviront aux VM Kubernetes du Sprint 03 (template Heat, T15).
+Une fois les preuves prises : `bash infra/network/setup.sh --delete-vm`. Ce script vérifie l'existence de la VM : lancé alors que DevStack est arrêté, il affiche à tort « test-vm n'existe pas ». Vérifier d'abord que `openstack token issue` répond. Le réseau, le routeur et le security group sont **gardés**. Ils resserviront aux VM Kubernetes du Sprint 03 (template Heat, T15).

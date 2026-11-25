@@ -36,6 +36,10 @@ PUBKEY="${PUBKEY:-$HOME/.ssh/id_ed25519.pub}"
 log()  { echo "==> $*"; }
 have() { openstack "$1" show "$2" -f value -c id > /dev/null 2>&1; }
 
+# Sans connexion à OpenStack, « have » répondrait « absent » pour tout : on vérifie d'abord.
+openstack token issue -f value -c project_id > /dev/null \
+  || { echo "Pas authentifié ou DevStack injoignable : faire « source openrc user-e attendance » (ou export OS_CLOUD=...) et vérifier que DevStack tourne" >&2; exit 1; }
+
 # ---------- Suppression de la VM de test (étape 16) ----------
 if [ "${1:-}" = "--delete-vm" ]; then
   if have server "$VM"; then
@@ -48,9 +52,6 @@ if [ "${1:-}" = "--delete-vm" ]; then
   fi
   exit 0
 fi
-
-openstack token issue -f value -c project_id > /dev/null \
-  || { echo "Pas authentifié : faire « source openrc user-e attendance » d'abord" >&2; exit 1; }
 have network "$EXT_NET" || { echo "Réseau externe « $EXT_NET » introuvable (voir avec A)" >&2; exit 1; }
 
 # ---------- 9. Réseau privé (le couloir) ----------
