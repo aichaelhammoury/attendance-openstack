@@ -10,6 +10,7 @@ SWIFT_IMG=/opt/stack/data/swift/drives/images/swift.img
 SWIFT_MNT=/opt/stack/data/swift/drives/sdb1
 PUBLIC_BRIDGE="${PUBLIC_BRIDGE:-br-ex}"
 PUBLIC_GW="${PUBLIC_GW:-172.24.4.1/24}"     # passerelle du sous-réseau public-subnet
+PUBLIC_CIDR="${PUBLIC_CIDR:-172.24.4.0/24}" # sous-réseau public (IP flottantes)
 ADMIN_CLOUD="${ADMIN_CLOUD:-devstack-admin}"
 
 for v in $(compgen -e | grep '^OS_' || true); do unset "$v"; done
@@ -64,6 +65,22 @@ else
     sudo ip addr add "$PUBLIC_GW" dev "$PUBLIC_BRIDGE" && fix "passerelle $PUBLIC_GW ajoutée"
   fi
 fi
+
+echo "== 4 bis. Sortie Internet des VM (NAT, perdu à chaque redémarrage) =="
+OUT_IF="${OUT_IF:-$(ip route show default | awk '{print $5; exit}')}"
+if [ "$(sysctl -n net.ipv4.ip_forward)" = 1 ]; then ok "ip_forward activé"
+else sudo sysctl -qw net.ipv4.ip_forward=1 && fix "ip_forward activé"; fi
+if sudo iptables -t nat -C POSTROUTING -s "$PUBLIC_CIDR" ! -d "$PUBLIC_CIDR" -o "$OUT_IF" -j MASQUERADE 2>/dev/null; then
+  ok "NAT $PUBLIC_CIDR -> $OUT_IF présent"
+else
+  sudo iptables -t nat -A POSTROUTING -s "$PUBLIC_CIDR" ! -d "$PUBLIC_CIDR" -o "$OUT_IF" -j MASQUERADE \
+    && fix "NAT $PUBLIC_CIDR -> $OUT_IF ajouté" || bad "ajout du NAT impossible"
+fi
+for r in "-i $PUBLIC_BRIDGE -o $OUT_IF -j ACCEPT" \
+         "-i $OUT_IF -o $PUBLIC_BRIDGE -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT"; do
+  # shellcheck disable=SC2086
+  sudo iptables -C FORWARD $r 2>/dev/null || { sudo iptables -I FORWARD $r && fix "FORWARD $r"; }
+done
 
 echo "== 5. Redémarrage des services si nécessaire =="
 if [ "$RESTART_ALL" = 1 ]; then
