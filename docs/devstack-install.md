@@ -106,14 +106,25 @@ Le script (relançable sans risque) :
 | `wsl --shutdown`, `wsl -d Ubuntu-24.04`, puis script | 2026-11-25 | ✅ code 0 : systemd `running`, IP 172.20.208.98 inchangée, disque Swift monté, **br-ex réparé** (activé + passerelle 172.24.4.1/24), 23 services actifs, Keystone/Nova/Neutron/Swift/Heat OK, Horizon 302 |
 
 ## 8. Accès pour l'équipe
-- **Logins** : un compte par membre (`user-a` … `user-e`), créés par T07 ; mots de passe transmis individuellement.
-- **Réseau** : DevStack n'est joignable que depuis le PC hôte (WSL en NAT). Solution retenue, **à valider avec l'équipe** :
-  Tailscale sur le PC hôte et sur le PC de chaque membre, puis redirection du port 80 (Horizon) vers WSL :
-  ```powershell
-  netsh interface portproxy add v4tov4 listenaddress=<IP Tailscale du PC> listenport=80 connectaddress=172.20.208.98 connectport=80
-  ```
-- **Limite** : le catalogue Keystone renvoie des URL en `172.20.208.98`, joignables seulement depuis le PC hôte.
-  À distance, Horizon fonctionne ; la CLI et Terraform se lancent sur le PC hôte (rôles A et E).
+- **Logins** : un compte par membre (`user-a` … `user-e`), créés par T07 ; chaque mot de passe est
+  transmis en privé à son seul titulaire. E (`member`) peut créer réseaux et VM ; B, C, D (`reader`) consultent.
+- **Réseau** (mis en place le 2026-11-25) : DevStack est en NAT dans WSL, donc joignable seulement depuis le PC hôte.
+  - Tailscale sur le PC hôte (`desktop-5fnvdtc`, IP Tailscale `100.121.161.27`) et sur le PC de chaque membre ;
+  - la machine est **partagée individuellement** avec chaque membre (« Share », un lien par personne,
+    révocable séparément) : les membres n'accèdent qu'à ce PC, pas au reste du réseau Tailscale ;
+  - redirection du port 80 de l'IP Tailscale vers Horizon dans WSL, et pare-feu limité aux adresses Tailscale
+    (PowerShell administrateur) :
+    ```powershell
+    netsh interface portproxy add v4tov4 listenaddress=100.121.161.27 listenport=80 connectaddress=172.20.208.98 connectport=80
+    New-NetFirewallRule -DisplayName "Horizon via Tailscale (attendance)" -Direction Inbound -Protocol TCP -LocalPort 80 -RemoteAddress 100.64.0.0/10 -Action Allow
+    ```
+  - **Horizon pour l'équipe : `http://100.121.161.27/dashboard`** (domaine `Default`).
+- **Pas d'accès SSH** au PC hôte : un shell dans WSL donnerait accès à tout le disque Windows (`/mnt/c`).
+  Les opérations sur les VM (SSH, ping vers les IP flottantes) se font en partage d'écran depuis le PC hôte.
+- **Conditions** : PC allumé, terminal Ubuntu ouvert (sinon WSL s'arrête), `restart-devstack.sh` lancé.
+- **Limites** : le catalogue Keystone renvoie des URL en `172.20.208.98`, joignables seulement depuis le PC hôte :
+  à distance, Horizon fonctionne, mais la CLI et Terraform se lancent sur le PC hôte (rôles A et E).
+  Si l'IP de WSL change, refaire la commande `portproxy` avec la nouvelle IP.
 
 ## 9. État de T06
 | Point | État |
@@ -123,7 +134,7 @@ Le script (relançable sans risque) :
 | 3. Corrections documentées | ✅ section 4 |
 | 4. `openstack service list` et Horizon | ✅ |
 | 5. Sauvegarde et procédure de redémarrage | ✅ sauvegarde du 2026-11-25 (10,6 Go) ; redémarrage testé avec succès |
-| 6. Accès et logins | 🔄 logins faits (T07) ; accès réseau à valider avec l'équipe |
+| 6. Accès et logins | ✅ logins (T07) ; accès Horizon via Tailscale + portproxy, validé le 2026-11-25 |
 
 Sortie du test de redémarrage (2026-11-25, après `wsl --shutdown`) :
 ```text
