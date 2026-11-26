@@ -37,3 +37,5 @@ Thumbs.db
 *.png
 !docs/captures/**/*.png
 data/
+# Modele de configuration (sans secret) : versionne
+!.env.example

@@ -1,0 +1,116 @@
+Table students {
+  id serial [pk]
+  cne varchar(20) [unique, not null]
+  first_name varchar(50) [not null]
+  last_name varchar(50) [not null]
+  email varchar(100) [unique, not null]
+  created_at timestamp [default: `now()`]
+}
+
+Table modules {
+  id serial [pk]
+  code varchar(20) [unique, not null]
+  title varchar(100) [not null]
+  semester varchar(5)
+}
+
+Table enrollments {
+  id serial [pk]
+  student_id int [not null, ref: > students.id]
+  module_id int [not null, ref: > modules.id]
+  academic_year varchar(9) [not null, note: 'ex: 2026-2027']
+
+  indexes {
+    (student_id, module_id, academic_year) [unique]
+  }
+}
+
+Table official_lists {
+  id serial [pk]
+  module_id int [not null, ref: > modules.id]
+  student_id int [not null, ref: > students.id]
+  academic_year varchar(9) [not null]
+  source varchar(100) [note: 'fichier fourni par l administration']
+  imported_at timestamp [default: `now()`]
+
+  indexes {
+    (module_id, student_id, academic_year) [unique]
+  }
+}
+
+Table sessions {
+  id serial [pk]
+  module_id int [not null, ref: > modules.id]
+  teacher_id varchar(64) [not null, note: 'ID utilisateur Keystone']
+  session_date date [not null]
+  start_time time [not null]
+  end_time time [not null]
+  room varchar(20)
+}
+
+Table reference_photos {
+  id serial [pk]
+  student_id int [not null, ref: > students.id]
+  swift_container varchar(100) [not null]
+  swift_object varchar(255) [not null]
+  checksum char(64) [not null, note: 'SHA-256']
+  uploaded_at timestamp [default: `now()`]
+
+  indexes {
+    (swift_container, swift_object) [unique]
+  }
+}
+
+Table consents {
+  id serial [pk]
+  student_id int [not null, ref: > students.id]
+  form_version varchar(20) [not null]
+  consented_at timestamp [not null, default: `now()`]
+  revoked_at timestamp [note: 'NULL si toujours valide']
+}
+
+Table embeddings {
+  id serial [pk]
+  student_id int [not null, ref: > students.id]
+  reference_photo_id int [ref: > reference_photos.id]
+  vector vector(512) [not null, note: 'pgvector, taille selon le modèle']
+  model_version varchar(50) [not null]
+  created_at timestamp [default: `now()`]
+}
+
+Table class_photos {
+  id serial [pk]
+  session_id int [not null, ref: > sessions.id]
+  swift_container varchar(100) [not null]
+  swift_object varchar(255) [not null]
+  checksum char(64) [not null]
+  taken_at timestamp [default: `now()`]
+
+  indexes {
+    (swift_container, swift_object) [unique]
+  }
+}
+
+Table attendance {
+  id serial [pk]
+  session_id int [not null, ref: > sessions.id]
+  student_id int [not null, ref: > students.id]
+  status char(1) [not null, note: 'CHECK: P ou A']
+  confidence decimal(4,3) [note: 'CHECK: entre 0 et 1, NULL si saisie manuelle']
+  corrected_by varchar(64) [note: 'ID Keystone de l enseignant, NULL si pas corrigé']
+  corrected_at timestamp
+
+  indexes {
+    (session_id, student_id) [unique]
+  }
+}
+
+Table audit_log {
+  id bigserial [pk]
+  actor_id varchar(64) [not null, note: 'ID Keystone']
+  action varchar(50) [not null, note: 'ex: INSERT, UPDATE, CORRECTION']
+  table_name varchar(50) [not null]
+  record_id int
+  details jsonb
+  created_at timestamp [default: `now()`]
+}
