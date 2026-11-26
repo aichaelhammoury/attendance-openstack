@@ -27,6 +27,16 @@ D – Topics et événements Kafka (T09) — Obligatoire
 - Outil : Claude
 - Prompt : « Applique sur la branche T07 de Wassima toutes les améliorations de la revue (enforce_new_defaults, tests de moindre privilège, exit 1, mots de passe hors ligne de commande) et garde les points solides de la PR #6. Rester dans le périmètre du Sprint 02 (Swift/ACL = Sprint 03). »
 - Utilisation : scripts t07-keystone.sh / t07-tests.sh et documentation t07-iam-keystone.md.
+## T01 – Besoins, hôte et architecture v1
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T01 (rôle A) : lister les services
+  OpenStack exigés (Keystone, Nova, Neutron, Glance, Swift, Heat), vérifier
+  que l'hôte DevStack respecte les exigences (8 vCPU, 32 Go de RAM, 150 Go
+  de disque, version d'Ubuntu supportée), vérifier la virtualisation
+  imbriquée, établir un budget RAM et dessiner le schéma d'architecture v1. »
+- Utilisation : commandes de vérification de l'hôte, document de besoins,
+  budget RAM, génération du schéma d'architecture v1 (fichier draw.io).
 ## T06 – Installer DevStack
 - Date : 2026-11-24
 - Outil : Claude
