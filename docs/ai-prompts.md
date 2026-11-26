@@ -146,3 +146,17 @@ Réponse :
 
 Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depuis son PC via Tailscale, avec `user-e`. L'IA a aidé à diagnostiquer que le catalogue annonçait l'adresse interne de WSL2 (172.20.208.98) et à configurer `clouds.yaml` avec des `*_endpoint_override` vers l'adresse Tailscale. Tout a été créé du premier coup ; SSH + `ping 8.8.8.8` validés depuis l'hôte DevStack (0 % de perte). Correction ajoutée ensuite : `--delete-vm` vérifie la connexion avant de conclure que la VM n'existe pas.
 
+
+## Sprint 03 — T15 · Image Glance + template Heat (E)
+
+Outil : Claude Code (Claude Opus 5.5), le 26/11/2026.
+
+Demande (extrait) :
+
+> [guide des sprints collé] [...] oui svp commencer
+
+Prompt reformulé, réutilisable :
+
+> Je suis E (DevOps). Prépare ma tâche T15 du Sprint 03 sur le DevStack de l'équipe : un script qui envoie une image cloud Ubuntu 22.04 dans Glance (avec vérification SHA256), et un template Heat (HOT) qui crée 1 VM control-plane + 2 VM workers sur le réseau privé de T10, avec security group, paire de clés et IP flottante, en respectant le budget RAM de T01. Le script doit pouvoir créer, supprimer et recréer la stack pour prouver qu'elle est reproductible. Utilise `user-e` (rôle member), pas admin.
+
+Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` (check / image / create / status / delete / recreate), `docs/heat-stack.md`. Choix proposés par l'IA et validés par E : flavor `ds4G` existante (pas de droit de créer une flavor avec `user-e`), une seule IP flottante sur le control-plane, security group `k8s-internal` limité aux nœuds du cluster, swap désactivé par cloud-init. Vérifié hors ligne (syntaxe, lecture du template par `python-heatclient`) ; exécution sur DevStack à venir.
