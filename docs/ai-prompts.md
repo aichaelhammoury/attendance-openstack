@@ -40,3 +40,20 @@ D – Topics et événements Kafka (T09) — Obligatoire
   et l'accès de l'équipe. »
 - Utilisation : diagnostic de l'hôte, docs/devstack-install.md, local.conf.example,
   script restart-devstack.sh.
+
+## T11 – Terraform pour Swift
+- Date : 2026-11-22
+- Outil : Claude
+- Prompt : « Sprint 03, A – Terraform pour Swift (T11) : installer Terraform et le provider openstack
+  (authentification clouds.yaml), créer les conteneurs reference-photos et class-photos, ACL réservées
+  aux comptes de service et à admin, métadonnée de rétention (retention-days = 30), vérifier
+  swift-object-expirer, chiffrement au repos (keymaster + encryption dans proxy-server.conf),
+  terraform apply. Guide-moi étape par étape. »
+- Utilisation : providers.tf, main.tf, outputs.tf ; configuration manuelle du chiffrement
+  et des démons Swift ; docs/t11-swift.md.
+
+## T11 – Vérification finale
+- Date : 2026-11-26
+- Outil : Claude
+- Prompt : « On a déjà fait T11 : vérifie avec moi que tout est fait (fichier des prompts, commits GitHub). »
+- Utilisation : contrôle point par point, ajout de la section « Lancer Terraform » dans docs/t11-swift.md.

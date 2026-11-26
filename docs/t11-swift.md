@@ -43,3 +43,15 @@ Preuve : objets `expire.txt` et `expire2.txt` supprimés (`DELETE … 204`, « 2
 - Relancer `./stack.sh` réécrit `proxy-server.conf` et `1.conf` : refaire ces deux configurations.
 - Toujours lancer DevStack avec :
   `PATH=/opt/stack/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin:/usr/bin:/bin ./stack.sh`
+## Lancer Terraform (WSL, utilisateur wassima)
+Prérequis : l'entrée `devstack-admin` dans `~/.config/openstack/clouds.yaml`.
+```bash
+cd infra/terraform/swift
+export TF_VAR_svc_password='...'   # jamais écrit dans un fichier
+terraform init
+terraform plan        # première fois : "Plan: 7 to add, 0 to change, 0 to destroy."
+terraform apply
+terraform state list  # 8 lignes : 7 ressources + la source de données du projet admin
+```
+Sur une installation neuve : lancer T11 **avant** T07, car T07 attribue `swift-service`
+sur `attendance` aux comptes créés ici.
