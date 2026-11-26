@@ -1,0 +1,26 @@
+# T06 – local.conf de DevStack (copie SANS secrets du fichier réel /opt/stack/devstack/local.conf)
+# Ne jamais commiter le vrai local.conf : il contient les mots de passe.
+# Branche DevStack : master, commit 1d2fc21b (2026-10-12), Ubuntu 24.04 (WSL2).
+[[local|localrc]]
+ADMIN_PASSWORD=<à définir>
+DATABASE_PASSWORD=<à définir>
+RABBIT_PASSWORD=<à définir>
+SERVICE_PASSWORD=<à définir>
+
+# Recommandé pour une prochaine installation (absent de l'installation actuelle) :
+# LOGFILE=$DEST/logs/stack.sh.log      # garder un journal de chaque exécution de stack.sh
+# HOST_IP=<IP fixe>                     # sinon DevStack prend l'IP du moment (celle de WSL peut changer)
+# enable_service tls-proxy              # APIs en HTTPS (tentative prévue, voir docs/devstack-install.md)
+
+# --- Libérer de la RAM : services inutiles pour le projet ---
+disable_service c-api c-sch c-vol dstat
+
+# --- Swift (stockage objet des photos) ---
+enable_service s-proxy s-object s-container s-account
+SWIFT_HASH=<résultat de : openssl rand -hex 16>
+SWIFT_REPLICAS=1
+SWIFT_LOOPBACK_DISK_SIZE=10G
+
+# --- Heat (orchestration) ---
+enable_plugin heat https://opendev.org/openstack/heat
+enable_service h-eng h-api h-api-cfn
