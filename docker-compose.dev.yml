@@ -43,6 +43,7 @@ services:
       # migrations = structure (partout) ; seed = données de test (local seulement)
       FLYWAY_LOCATIONS: filesystem:/flyway/migrations,filesystem:/flyway/seed
       FLYWAY_CONNECT_RETRIES: 10
+      FLYWAY_DEFAULT_SCHEMA: public
     volumes:
       - ./infra/db/migrations:/flyway/migrations:ro
       - ./infra/db/seed:/flyway/seed:ro
