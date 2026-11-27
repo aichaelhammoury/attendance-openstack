@@ -57,3 +57,10 @@ D – Topics et événements Kafka (T09) — Obligatoire
 - Outil : Claude
 - Prompt : « On a déjà fait T11 : vérifie avec moi que tout est fait (fichier des prompts, commits GitHub). »
 - Utilisation : contrôle point par point, ajout de la section « Lancer Terraform » dans docs/t11-swift.md.
+
+## T11 – Accès en lecture à Swift pour l'équipe
+- Date : 2026-11-27
+- Outil : Claude
+- Prompt : « Farah (personne C) veut voir les photos de reference-photos dans Horizon. »
+- Utilisation : rôle swift-viewer, option project_reader_roles de keystoneauth, tests de lecture seule,
+  mise à jour de docs/t11-swift.md.
