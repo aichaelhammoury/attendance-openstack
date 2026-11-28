@@ -11,7 +11,7 @@
 #   bash infra/heat/deploy.sh delete     # supprime la stack (le réseau de T10 est gardé)
 #   bash infra/heat/deploy.sh recreate   # test de reproductibilité : delete puis create
 #
-# Variables modifiables : STACK (k8s), IMAGE (ubuntu-22.04), FLAVOR_CP / FLAVOR_WORKER (ds4G),
+# Variables modifiables : STACK (k8s), IMAGE (ubuntu-22.04), FLAVOR_CP / FLAVOR_WORKER (ds4G), KEY_NAME (attendance-e),
 #                         CACHE_DIR (~/.cache/attendance, hors Git)
 set -euo pipefail
 
@@ -19,6 +19,7 @@ STACK="${STACK:-k8s}"
 IMAGE="${IMAGE:-ubuntu-22.04}"
 FLAVOR_CP="${FLAVOR_CP:-ds4G}"
 FLAVOR_WORKER="${FLAVOR_WORKER:-ds4G}"
+KEY_NAME="${KEY_NAME:-attendance-e}"
 TEMPLATE="$(cd "$(dirname "$0")" && pwd)/k8s-cluster.yaml"
 CACHE_DIR="${CACHE_DIR:-$HOME/.cache/attendance}"
 UBUNTU_URL="https://cloud-images.ubuntu.com/jammy/current"
@@ -65,11 +66,13 @@ create() {
   if openstack stack show "$STACK" > /dev/null 2>&1; then log "La stack $STACK existe déjà"; status; return; fi
   log "Création de la stack $STACK ($FLAVOR_CP + 2 × $FLAVOR_WORKER)"
   local t0=$SECONDS
-  openstack stack create "$STACK" -t "$TEMPLATE" \
+  # Chemin relatif : sous Windows (Git Bash), un chemin absolu « C:/... » serait lu comme une URL « c: ».
+  (cd "$(dirname "$TEMPLATE")" && openstack stack create "$STACK" -t "$(basename "$TEMPLATE")" \
     --parameter image="$IMAGE" \
     --parameter flavor_control_plane="$FLAVOR_CP" \
     --parameter flavor_worker="$FLAVOR_WORKER" \
-    --wait > /dev/null || { openstack stack show "$STACK" -f value -c stack_status_reason >&2; die "création échouée"; }
+    --parameter key_name="$KEY_NAME" \
+    --wait > /dev/null) || { openstack stack show "$STACK" -f value -c stack_status_reason >&2; die "création échouée"; }
   log "Stack créée en $((SECONDS - t0)) s"
   status
 }

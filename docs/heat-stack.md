@@ -2,7 +2,7 @@
 
 Responsable : E. Prérequis : DevStack avec Heat (T06, A), `user-e` dans le projet `attendance` (T07), réseau du projet (T10, E).
 
-> **État (26/11/2026)** : template et script écrits et vérifiés hors ligne (syntaxe Bash, YAML lu par `python-heatclient`). **Pas encore lancés sur le DevStack** (éteint) : résultats en section 6.
+> **État (28/11/2026)** : exécuté sur le DevStack de l'équipe (PC de A, WSL2) avec `user-e`, depuis le PC de E via Tailscale. Image envoyée, stack créée (40 s), supprimée et recréée à l'identique (14 s + 19 s), SSH et réseau validés depuis l'hôte DevStack, puis stack supprimée pour libérer la RAM : résultats en section 6.
 
 ## 1. Ce qui est créé
 
@@ -61,6 +61,15 @@ Le CLI a besoin de `python-heatclient` (`pip install python-heatclient`) pour la
     orchestration_endpoint_override: http://100.121.161.27/heat-api/v1/%(project_id)s
 ```
 
+Constat du 27/11 : le plugin `python-heatclient` du CLI **ignore** cette ligne et appelle quand même l'adresse WSL du catalogue (`Request to http://172.20.208.98/heat-api/... timed out`). Sur le PC de E, on lance donc le CLI via un petit lanceur hors Git, `~/.config/openstack/osc-tailscale.py`. Il force l'adresse Tailscale pour Heat uniquement :
+
+```bash
+openstack() { python ~/.config/openstack/osc-tailscale.py "$@"; }; export -f openstack
+bash infra/heat/deploy.sh create
+```
+
+Depuis l'hôte DevStack lui-même, rien de tout cela n'est nécessaire.
+
 ## 4. Problèmes possibles
 
 | Symptôme | Cause probable | Solution |
@@ -70,6 +79,10 @@ Le CLI a besoin de `python-heatclient` (`pip install python-heatclient`) pour la
 | Stack `CREATE_FAILED` : « Quota exceeded » | Quota de cores ou de RAM du projet | `openstack quota show` ; A augmente le quota du projet `attendance` |
 | `ssh` vers l'IP flottante impossible depuis le PC | IP flottantes internes à WSL (constat T10) | SSH depuis l'hôte DevStack |
 | VM démarrée mais sans réseau | Ubuntu met 1 à 2 minutes à démarrer (cloud-init) | Attendre, puis `openstack console log show k8s-cp` |
+| VM `SHUTOFF` après un redémarrage de WSL | Nova ne relance pas les VM | `openstack server start k8s-cp k8s-worker-0 k8s-worker-1` |
+| `ping 8.8.8.8` à 100 % de perte dans la VM | NAT des IP flottantes perdu au redémarrage | Relancer `infra/devstack/restart-devstack.sh` **à jour** (étape « 4 bis », dans `main` depuis le 25/11) |
+| `unknown url type: c` sous Git Bash | Chemin Windows `C:/...` pris pour une URL | Corrigé dans `deploy.sh` (chemin relatif) |
+| Pas de menu « Orchestration » dans Horizon | Plugin `heat-dashboard` non installé sur ce DevStack | Preuves en CLI (`openstack stack list`, voir `docs/captures/heat/`) |
 
 ## 5. Lien avec les sprints suivants
 
@@ -80,11 +93,26 @@ Le CLI a besoin de `python-heatclient` (`pip install python-heatclient`) pour la
 
 | Test | Résultat | Date |
 | --- | --- | --- |
-| `deploy.sh check` (prérequis) | ⏳ | |
-| Image `ubuntu-22.04` dans Glance (`active`) | ⏳ | |
-| `deploy.sh create` : stack `CREATE_COMPLETE`, 3 VM `ACTIVE` | ⏳ | |
-| SSH `ubuntu@<IP flottante>` + `ping` d'un worker depuis le control-plane | ⏳ | |
-| `deploy.sh recreate` : suppression puis recréation identique | ⏳ | |
-| `deploy.sh delete` : RAM libérée | ⏳ | |
+| `deploy.sh check` (prérequis) | ✅ `private-net`, `public`, `private-subnet`, `attendance-sg`, clé, flavor `ds4G` (4096 Mo) ; quotas 20 cores / 51 200 Mo / 10 instances. Heat d'abord injoignable depuis le PC de E (adresse WSL), corrigé par le lanceur de la section 3 | 27/11/2026 |
+| Image `ubuntu-22.04` dans Glance (`active`) | ✅ SHA256 officiel vérifié (`OK`), 717 777 408 octets, privée | 27/11/2026 |
+| `deploy.sh create` : stack `CREATE_COMPLETE`, 3 VM `ACTIVE` | ✅ en **40 s** ; `k8s-cp` 10.0.0.193 + 172.24.4.195, workers 10.0.0.239 / 10.0.0.115 ; 3 instances, 12 Go de RAM | 27/11/2026 |
+| `deploy.sh recreate` : suppression puis recréation identique | ✅ suppression complète en **14 s**, recréation en **19 s**, `CREATE_COMPLETE` (avec `KEY_NAME=wassima-wsl` pour le test SSH) ; `k8s-cp` 10.0.0.232 + **172.24.4.251** | 27/11/2026 |
+| SSH `ubuntu@172.24.4.251` depuis l'hôte DevStack | ✅ `hostname` → `k8s-cp` | 28/11/2026 |
+| `ping` des 2 workers depuis le control-plane (security group `k8s-internal`) | ✅ 10.0.0.166 et 10.0.0.167 : 0 % de perte | 28/11/2026 |
+| `ping 8.8.8.8` depuis le control-plane | ✅ 0 % de perte, 41,9 ms (après relance du script de redémarrage à jour, voir section 4) | 28/11/2026 |
+| `deploy.sh delete` : RAM libérée | ✅ stack supprimée en 16 s, 0 VM restante ; réseau, routeur et `attendance-sg` de T10 gardés pour T16 | 28/11/2026 |
 
-Captures à prendre (dans `docs/captures/heat/`) : Horizon → Orchestration → Stacks (`CREATE_COMPLETE`), topologie de la stack, Instances (3 VM `Active`), terminal SSH.
+## 7. Preuves (`docs/captures/heat/`)
+
+| Fichier | Contenu |
+| --- | --- |
+| `01-stack-cli.txt` | `openstack stack list` (`k8s` `CREATE_COMPLETE`), ressources de la stack, 3 VM `ACTIVE` |
+| `02-recreate-cli.txt` | Événements de la suppression puis de la recréation |
+| `03-instances-usage.png` | Horizon → Vue d'ensemble : 3 instances actives, 12 Go de RAM |
+| `04-k8s-cp-detail.png` | Horizon → `k8s-cp` : Active, `ds4G`, 10.0.0.193 + 172.24.4.195, groupes `k8s-internal` + `attendance-sg` |
+| `05-ssh-ping.txt` | Terminal de l'hôte DevStack : SSH dans `k8s-cp`, pings des workers et d'Internet |
+| `06-topologie.png` | Horizon → Topologie du réseau : `public` → `attendance-router` (10.0.0.1) → `private-net` → `k8s-cp`, `k8s-worker-0`, `k8s-worker-1` (1re création, 27/11) |
+
+![Topologie](captures/heat/06-topologie.png)
+![Instances](captures/heat/03-instances-usage.png)
+![Détail du control-plane](captures/heat/04-k8s-cp-detail.png)
