@@ -182,3 +182,9 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Farah (personne C) veut voir les photos de reference-photos dans Horizon. »
 - Utilisation : rôle swift-viewer, option project_reader_roles de keystoneauth, tests de lecture seule,
   mise à jour de docs/t11-swift.md.
+
+## T14 – Kafka : topics et tests
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Fais ma tâche T14 du Sprint 03 : vérifier les topics dans le Kafka du docker-compose, écrire des scripts Python producteur/consommateur pour chaque topic, tester les cas difficiles (photo de 8 Mo, doublon, message invalide) et préparer les manifests Strimzi (1 broker KRaft, un KafkaTopic par topic). »
+- Utilisation : scripts/kafka (produce, consume, run_tests), k8s/kafka (namespace, Kafka, 7 KafkaTopic), docs/t14-kafka.md ; 23 tests OK en local.
