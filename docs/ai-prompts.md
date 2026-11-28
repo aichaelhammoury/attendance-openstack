@@ -128,3 +128,8 @@ Les demandes réelles de E ont été écrites rapidement (voir l'extrait ci-dess
 
 > Pousse mon travail sur GitHub dans la branche `feature/t10-env-local`, puis dis-moi clairement ce qui est terminé, ce qui reste à faire et ce qui dépend des autres membres.
 
+## T12 – Scripts de base de données
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Guide-moi étape par étape pour la tâche T12 (rôle B) : transformer l'ERD T02 en migrations Flyway (tables rangées dans les 5 schémas de T10, clés, index, pgvector), écrire des données de test (30 étudiants, 1 module, inscriptions, une liste officielle) et vérifier que la base se crée en une commande avec le docker-compose local. »
+- Utilisation : migration V1__schema.sql, données de test R__donnees_test.sql, service Flyway dans docker-compose.dev.yml, documentation t12-database.md.

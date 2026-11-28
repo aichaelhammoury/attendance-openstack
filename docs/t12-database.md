@@ -89,9 +89,3 @@ docker compose -f docker-compose.dev.yml up -d flyway
 - Sur la VM DevStack, lancer seulement `postgres` et `flyway` : le Swift du docker-compose utilise le port 8080, comme le Swift de DevStack.
 - ABAC prévu : `attendance.sessions.teacher_id` (ID Keystone) est indexé, pour limiter chaque enseignant à ses séances.
 - La taille `vector(128)` dépend du modèle SFace : changer de modèle demandera une nouvelle migration.
-
-## T12 – Scripts de base de données
-- Date : 2026-11-28
-- Outil : Claude
-- Prompt : « Guide-moi étape par étape pour la tâche T12 (rôle B) : transformer l'ERD T02 en migrations Flyway (tables rangées dans les 5 schémas de T10, clés, index, pgvector), écrire des données de test (30 étudiants, 1 module, inscriptions, une liste officielle) et vérifier que la base se crée en une commande avec le docker-compose local. »
-- Utilisation : migration V1__schema.sql, données de test R__donnees_test.sql, service Flyway dans docker-compose.dev.yml, documentation t12-database.md.
