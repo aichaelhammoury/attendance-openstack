@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://presence.ensa.local/schemas/events/biometrics.erased.schema.json",
+  "title": "biometrics.erased",
+  "description": "student-service → face-recognition-service (supprime les embeddings) et attendance-service (anonymise). Droit à l'effacement (T42). Clé student_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "version",
+    "occurred_at",
+    "producer",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant unique du message ; sert à ignorer les doublons (table processed_events)"
+    },
+    "event_type": {
+      "const": "biometrics.erased"
+    },
+    "version": {
+      "const": 1,
+      "description": "Version du schéma ; on l'incrémente si un champ obligatoire change"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment où le fait s'est produit (UTC)"
+    },
+    "producer": {
+      "const": "student-service"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "student_id",
+        "reason"
+      ],
+      "properties": {
+        "student_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reason": {
+          "enum": [
+            "ERASURE_REQUEST",
+            "CONSENT_WITHDRAWN",
+            "STUDENT_REMOVED"
+          ]
+        },
+        "requested_by": {
+          "type": "string",
+          "description": "ID Keystone de l'admin"
+        }
+      }
+    }
+  }
+}

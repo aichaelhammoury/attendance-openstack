@@ -62,3 +62,9 @@ D – Topics et événements Kafka (T09) — Obligatoire
 - Outil : Claude
 - Prompt : « On a déjà fait T11 : vérifie avec moi que tout est fait (fichier des prompts, commits GitHub). »
 - Utilisation : contrôle point par point, ajout de la section « Lancer Terraform » dans docs/t11-swift.md.
+
+## T09 – Topics et événements Kafka
+- Date : 2026-11-21
+- Outil : Claude
+- Prompt : « Fais la T09 : un schéma JSON par événement Kafka à partir des contrats T04 (asyncapi/events.yaml), la documentation des topics (partitions, clés, rétention) et un script pour valider les messages. »
+- Utilisation : docs/events/*.schema.json, docs/events/examples/*.json, docs/kafka-topics.md, scripts/validate_events.py ; exemples validés contre les schémas.
