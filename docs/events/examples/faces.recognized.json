@@ -1,0 +1,23 @@
+{
+  "event_id": "a3c4d5e6-f708-4192-a3b4-c5d6e7f8091a",
+  "event_type": "faces.recognized",
+  "version": 1,
+  "occurred_at": "2026-11-19T08:42:15Z",
+  "producer": "face-recognition-service",
+  "data": {
+    "session_id": "3f0c2a8e-6b1d-4c7e-9a52-1d8e4b7c9f10",
+    "photo_id": "7b1e9d34-2c5a-4f8b-b6e1-0a9c3d5e7f21",
+    "status": "COMPLETED",
+    "model_version": "yunet-2023mar+sface-2021dec",
+    "threshold": 0.363,
+    "faces_detected": 3,
+    "recognized": [
+      {
+        "student_id": "9a1b4c6d-8e2f-4a3b-9c5d-7e1f2a3b4c5d",
+        "score": 0.71
+      }
+    ],
+    "unknown_faces": 2,
+    "processing_ms": 2349
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://presence.ensa.local/schemas/events/photo.uploaded.schema.json",
+  "title": "photo.uploaded — en-têtes Kafka",
+  "description": "attendance-service → storage-worker. La valeur du message est l'image brute (JPEG ou PNG, 8 Mo max). Ce schéma décrit les en-têtes Kafka (valeurs en chaînes UTF-8). Rétention du topic : 1 h.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "version",
+    "session_id",
+    "photo_id",
+    "content_type",
+    "uploaded_by",
+    "timestamp"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "const": "photo.uploaded"
+    },
+    "version": {
+      "const": "1"
+    },
+    "session_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Aussi la clé du message"
+    },
+    "photo_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "content_type": {
+      "enum": [
+        "image/jpeg",
+        "image/png"
+      ]
+    },
+    "size_bytes": {
+      "type": "string",
+      "pattern": "^[0-9]+$",
+      "description": "Taille de l'image en octets (≤ 8388608)"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Empreinte de l'image, vérifiée par le storage-worker"
+    },
+    "uploaded_by": {
+      "type": "string",
+      "description": "ID Keystone de l'enseignant"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "traceparent": {
+      "type": "string",
+      "description": "En-tête OpenTelemetry W3C"
+    }
+  }
+}

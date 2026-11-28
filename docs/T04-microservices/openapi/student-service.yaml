@@ -1,0 +1,725 @@
+openapi: 3.0.3
+info:
+  title: student-service
+  version: 1.1.0
+  description: |
+    Étudiants, modules, inscriptions, listes officielles, consentements et photos de référence (T22, T42).
+
+    Photos de référence : conteneur Swift `reference-photos` (pas d'expiration ; supprimées à
+    l'effacement). PostgreSQL ne garde que conteneur, nom d'objet, taille, checksum et date.
+
+    Événements Kafka produits : reference.photo.uploaded, biometrics.erased, notification.send.
+servers:
+  - url: https://{gateway}/api/students
+    variables:
+      gateway:
+        default: presence.ensa.local
+tags:
+  - name: Students
+  - name: Consent
+  - name: Reference photos
+  - name: Modules
+  - name: Enrollments
+  - name: Official lists
+security:
+  - bearerAuth: []
+
+paths:
+  /students:
+    get:
+      tags: [Students]
+      summary: Lister / rechercher les étudiants (admin, teacher)
+      parameters:
+        - name: q
+          in: query
+          description: Recherche sur nom, prénom ou CNE
+          schema: { type: string }
+        - name: filiere
+          in: query
+          schema: { type: string, example: GI }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page d'étudiants
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudentPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Students]
+      summary: Créer un étudiant (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudentCreate' }
+      responses:
+        '201':
+          description: Étudiant créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Student' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /students/{student_id}:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    get:
+      tags: [Students]
+      summary: Détail d'un étudiant
+      responses:
+        '200':
+          description: Étudiant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Student' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Students]
+      summary: Modifier un étudiant (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudentUpdate' }
+      responses:
+        '200':
+          description: Étudiant modifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Student' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Students]
+      summary: Retirer un étudiant (admin)
+      description: |
+        Efface d'abord ses données biométriques (comme DELETE /biometrics), puis l'étudiant
+        et ses inscriptions. L'historique de présence est anonymisé par attendance-service.
+      responses:
+        '202':
+          description: Suppression acceptée (effacement asynchrone dans face-recognition et attendance)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /students/{student_id}/consent:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    get:
+      tags: [Consent]
+      summary: Consentement biométrique actuel de l'étudiant (admin)
+      responses:
+        '200':
+          description: Consentement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Étudiant inconnu ou aucun consentement enregistré
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    post:
+      tags: [Consent]
+      summary: Enregistrer le consentement signé (admin) — obligatoire avant toute photo de référence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsentCreate' }
+      responses:
+        '201':
+          description: Consentement enregistré (table consents)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Un consentement actif existe déjà
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    delete:
+      tags: [Consent]
+      summary: Retrait du consentement (admin) — déclenche l'effacement biométrique
+      responses:
+        '202':
+          description: Consentement retiré, effacement biométrique lancé
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /students/{student_id}/biometrics:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    delete:
+      tags: [Consent]
+      summary: Droit à l'effacement RGPD (admin) — T42
+      description: |
+        1. Supprime les objets Swift de l'étudiant dans reference-photos.
+        2. Supprime les métadonnées photo (reference_photos).
+        3. Publie biometrics.erased → face-recognition-service supprime les embeddings.
+        4. Écrit l'opération dans l'audit log.
+      responses:
+        '202':
+          description: Effacement lancé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student_id: { type: string, format: uuid }
+                  photos_deleted: { type: integer }
+                  requested_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /students/{student_id}/photos:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+    get:
+      tags: [Reference photos]
+      summary: Photos de référence d'un étudiant (admin)
+      responses:
+        '200':
+          description: Photos (métadonnées uniquement)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReferencePhoto' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Reference photos]
+      summary: Ajouter une photo de référence (admin)
+      description: |
+        Refusée (422) si l'étudiant n'a pas de consentement actif.
+        Stockée dans Swift (reference-photos/{student_id}/{photo_id}.jpg) avec le compte svc-students,
+        puis reference.photo.uploaded est publié : face-recognition-service recalcule l'embedding
+        moyen de l'étudiant (T18). 5 photos maximum par étudiant.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG ou PNG, 8 Mo maximum, un seul visage
+      responses:
+        '202':
+          description: Photo stockée, calcul de l'embedding lancé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferencePhoto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Limite de 5 photos atteinte
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: Aucun consentement biométrique enregistré
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /students/{student_id}/photos/{photo_id}:
+    parameters:
+      - $ref: '#/components/parameters/StudentId'
+      - name: photo_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [Reference photos]
+      summary: Supprimer une photo de référence (admin)
+      description: Supprime l'objet Swift et la métadonnée, puis republie reference.photo.uploaded pour recalculer l'embedding moyen.
+      responses:
+        '204':
+          description: Supprimée
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /modules:
+    get:
+      tags: [Modules]
+      summary: Lister les modules (un teacher ne voit que les siens)
+      parameters:
+        - name: teacher_id
+          in: query
+          schema: { type: string }
+        - name: academic_year
+          in: query
+          schema: { type: string, example: '2026-2027' }
+      responses:
+        '200':
+          description: Modules
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Module' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Modules]
+      summary: Créer un module (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModuleCreate' }
+      responses:
+        '201':
+          description: Module créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Module' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /modules/{module_id}:
+    parameters:
+      - $ref: '#/components/parameters/ModuleId'
+    get:
+      tags: [Modules]
+      summary: Détail d'un module
+      responses:
+        '200':
+          description: Module
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Module' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Modules]
+      summary: Modifier un module (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModuleUpdate' }
+      responses:
+        '200':
+          description: Module modifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Module' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Modules]
+      summary: Supprimer un module (admin)
+      responses:
+        '204':
+          description: Supprimé
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Le module a encore des inscrits
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /modules/{module_id}/enrollments:
+    parameters:
+      - $ref: '#/components/parameters/ModuleId'
+    get:
+      tags: [Enrollments]
+      summary: Étudiants inscrits au module
+      description: Appelé aussi par attendance-service (compte de service) à la création d'une séance.
+      responses:
+        '200':
+          description: Inscrits
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StudentRef' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Enrollments]
+      summary: Inscrire des étudiants (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [student_ids]
+              properties:
+                student_ids:
+                  type: array
+                  minItems: 1
+                  items: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Inscriptions créées (doublons ignorés)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enrolled:
+                    type: array
+                    items: { type: string, format: uuid }
+                  already_enrolled:
+                    type: array
+                    items: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /modules/{module_id}/enrollments/{student_id}:
+    parameters:
+      - $ref: '#/components/parameters/ModuleId'
+      - $ref: '#/components/parameters/StudentId'
+    delete:
+      tags: [Enrollments]
+      summary: Désinscrire un étudiant (admin)
+      responses:
+        '204':
+          description: Désinscrit
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /modules/{module_id}/official-list:
+    parameters:
+      - $ref: '#/components/parameters/ModuleId'
+    get:
+      tags: [Official lists]
+      summary: Liste officielle en vigueur pour le module
+      description: |
+        Appel synchrone d'attendance-service à la création d'une séance (timeout 2 s).
+        Renvoie la dernière liste importée.
+      responses:
+        '200':
+          description: Liste officielle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfficialList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Module inconnu ou aucune liste importée
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /official-lists/import:
+    post:
+      tags: [Official lists]
+      summary: Importer le CSV de l'administration (admin) — T22
+      description: |
+        Colonnes : cne;nom;prenom;email (UTF-8, séparateur ';').
+        Crée une nouvelle version de la liste officielle du module (les anciennes sont gardées).
+        Les étudiants inconnus sont créés, sans consentement ni photo.
+      parameters:
+        - name: dry_run
+          in: query
+          description: true = valider le fichier sans rien enregistrer
+          schema: { type: boolean, default: false }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [module_id, file]
+              properties:
+                module_id: { type: string, format: uuid }
+                file:
+                  type: string
+                  format: binary
+                  description: Fichier CSV, 2 Mo maximum
+      responses:
+        '201':
+          description: Liste importée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportReport' }
+        '200':
+          description: Résultat d'un dry_run (rien n'est enregistré)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: Lignes invalides (détail par ligne dans errors)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    StudentId:
+      name: student_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ModuleId:
+      name: module_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  schemas:
+    StudentCreate:
+      type: object
+      required: [cne, first_name, last_name, email, filiere]
+      properties:
+        cne: { type: string, pattern: '^[A-Z0-9]{10}$', example: 'D134567890' }
+        first_name: { type: string, maxLength: 60 }
+        last_name: { type: string, maxLength: 60 }
+        email: { type: string, format: email }
+        filiere: { type: string, example: GI }
+        niveau: { type: string, example: GI4 }
+
+    StudentUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        first_name: { type: string, maxLength: 60 }
+        last_name: { type: string, maxLength: 60 }
+        email: { type: string, format: email }
+        filiere: { type: string }
+        niveau: { type: string }
+
+    Student:
+      allOf:
+        - $ref: '#/components/schemas/StudentCreate'
+        - type: object
+          required: [id, has_consent, photo_count, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            has_consent: { type: boolean }
+            photo_count: { type: integer }
+            created_at: { type: string, format: date-time }
+
+    StudentRef:
+      type: object
+      required: [student_id, cne, first_name, last_name]
+      properties:
+        student_id: { type: string, format: uuid }
+        cne: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        email: { type: string, format: email }
+
+    StudentPage:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Student' }
+        page: { type: integer }
+        size: { type: integer }
+        total: { type: integer }
+
+    ConsentCreate:
+      type: object
+      required: [form_version, signed_at]
+      properties:
+        form_version: { type: string, example: 'v1.0-2026' }
+        signed_at: { type: string, format: date }
+
+    Consent:
+      allOf:
+        - $ref: '#/components/schemas/ConsentCreate'
+        - type: object
+          required: [id, student_id, recorded_by, recorded_at]
+          properties:
+            id: { type: string, format: uuid }
+            student_id: { type: string, format: uuid }
+            recorded_by: { type: string, description: ID Keystone de l'admin }
+            recorded_at: { type: string, format: date-time }
+            withdrawn_at: { type: string, format: date-time, nullable: true }
+
+    ReferencePhoto:
+      type: object
+      required: [id, student_id, swift_container, object_name, size_bytes, checksum, uploaded_at]
+      properties:
+        id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        swift_container: { type: string, example: reference-photos }
+        object_name: { type: string, example: '9a1b…/4c2d….jpg' }
+        content_type: { type: string, enum: [image/jpeg, image/png] }
+        size_bytes: { type: integer }
+        checksum: { type: string, description: MD5 renvoyé par Swift (ETag) }
+        uploaded_at: { type: string, format: date-time }
+
+    ModuleCreate:
+      type: object
+      required: [code, name, teacher_id, academic_year]
+      properties:
+        code: { type: string, example: ASC-GI4 }
+        name: { type: string, example: Architecture des services cloud }
+        teacher_id: { type: string, description: ID utilisateur Keystone de l'enseignant }
+        academic_year: { type: string, example: '2026-2027' }
+
+    ModuleUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string }
+        teacher_id: { type: string }
+
+    Module:
+      allOf:
+        - $ref: '#/components/schemas/ModuleCreate'
+        - type: object
+          required: [id, enrolled_count]
+          properties:
+            id: { type: string, format: uuid }
+            enrolled_count: { type: integer }
+
+    OfficialList:
+      type: object
+      required: [id, module_id, version, imported_at, students]
+      properties:
+        id: { type: string, format: uuid }
+        module_id: { type: string, format: uuid }
+        version: { type: integer }
+        imported_at: { type: string, format: date-time }
+        students:
+          type: array
+          items: { $ref: '#/components/schemas/StudentRef' }
+
+    ImportReport:
+      type: object
+      required: [dry_run, total_rows, imported, created_students, errors]
+      properties:
+        dry_run: { type: boolean }
+        official_list_id: { type: string, format: uuid, nullable: true }
+        version: { type: integer, nullable: true }
+        total_rows: { type: integer }
+        imported: { type: integer }
+        created_students: { type: integer }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              line: { type: integer }
+              message: { type: string }
+
+    Problem:
+      type: object
+      description: Erreur au format RFC 7807
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+  responses:
+    BadRequest:
+      description: Requête invalide
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: JWT absent, expiré ou invalide
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Rôle insuffisant
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflit (CNE, e-mail ou code module déjà existant)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: Fichier trop lourd
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: Format de fichier non supporté
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: Swift ou Kafka indisponible
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

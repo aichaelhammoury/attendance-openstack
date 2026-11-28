@@ -1,0 +1,222 @@
+openapi: 3.0.3
+info:
+  title: face-recognition-service
+  version: 1.1.0
+  description: |
+    Reconnaissance faciale (T18, T23, T28). Modèle de détection + modèle d'embedding choisis en T08,
+    chargés une seule fois au démarrage. Service sans état : on peut le répliquer (HPA 1 → 5 pods, T38).
+
+    Travaille surtout via Kafka ; l'API REST sert à consulter l'état et à relancer.
+      - consomme photo.stored → télécharge l'image depuis Swift (compte svc-recognition), détecte les
+        visages, compare aux embeddings des étudiants candidats (cosinus, pgvector) → faces.recognized
+      - consomme reference.photo.uploaded → recalcule l'embedding moyen de l'étudiant ; si aucun
+        visage ou plusieurs visages → notification.send à l'administration
+      - consomme biometrics.erased → supprime les embeddings de l'étudiant
+
+    Embeddings : table embeddings (student_id, vecteur, model_version), lisible uniquement par le
+    rôle PostgreSQL du service (T43). Aucune image ne reste sur le pod après traitement.
+servers:
+  - url: https://{gateway}/api/faces
+    variables:
+      gateway:
+        default: presence.ensa.local
+tags:
+  - name: Model
+  - name: Jobs
+  - name: Enrollment
+security:
+  - bearerAuth: []
+
+paths:
+  /models/current:
+    get:
+      tags: [Model]
+      summary: Modèles chargés et seuil de similarité
+      responses:
+        '200':
+          description: Modèle actif
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModelInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /jobs:
+    get:
+      tags: [Jobs]
+      summary: Traitements de photos de classe (admin, teacher)
+      parameters:
+        - name: session_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/JobStatus' }
+      responses:
+        '200':
+          description: Jobs (un job = une photo de classe)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RecognitionJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /jobs/{job_id}:
+    get:
+      tags: [Jobs]
+      summary: Détail d'un job
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Job
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecognitionJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /students/{student_id}/enrollment:
+    get:
+      tags: [Enrollment]
+      summary: État de l'embedding d'un étudiant (admin) — jamais le vecteur lui-même
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: État
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnrollmentState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /students/{student_id}/enrollment/rebuild:
+    post:
+      tags: [Enrollment]
+      summary: Recalculer l'embedding d'un étudiant (admin), ex. après changement de modèle
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '202':
+          description: Recalcul lancé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnrollmentState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Recalcul déjà en cours
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: Swift indisponible
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    StudentId:
+      name: student_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    ModelInfo:
+      type: object
+      required: [detector, embedder, model_version, embedding_dim, threshold]
+      properties:
+        detector:
+          type: string
+          description: Modèle de détection retenu en T08 (lien Hugging Face)
+        embedder:
+          type: string
+          description: Modèle d'embedding retenu en T08 (lien Hugging Face)
+        model_version: { type: string, description: Enregistrée avec chaque embedding }
+        embedding_dim: { type: integer, example: 128 }
+        threshold:
+          type: number
+          description: Similarité cosinus minimale, réglée en T33
+          example: 0.363
+        loaded_at: { type: string, format: date-time }
+
+    JobStatus:
+      type: string
+      enum: [PROCESSING, COMPLETED, FAILED]
+
+    RecognitionJob:
+      type: object
+      required: [id, session_id, photo_id, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        photo_id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/JobStatus' }
+        faces_detected: { type: integer, nullable: true }
+        faces_matched: { type: integer, nullable: true }
+        unknown_faces: { type: integer, nullable: true }
+        processing_ms: { type: integer, nullable: true }
+        error_code:
+          type: string
+          nullable: true
+          description: SWIFT_READ_ERROR, INVALID_IMAGE, NO_FACE_DETECTED, MODEL_ERROR
+        created_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time, nullable: true }
+
+    EnrollmentState:
+      type: object
+      required: [student_id, status]
+      properties:
+        student_id: { type: string, format: uuid }
+        status:
+          type: string
+          description: NONE = pas d'embedding ; READY = embedding moyen disponible ; FAILED = aucune photo exploitable
+          enum: [NONE, PROCESSING, READY, FAILED]
+        photos_used: { type: integer }
+        model_version: { type: string }
+        updated_at: { type: string, format: date-time }
+
+    Problem:
+      type: object
+      description: Erreur au format RFC 7807
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+
+  responses:
+    Unauthorized:
+      description: JWT absent, expiré ou invalide
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Rôle insuffisant
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

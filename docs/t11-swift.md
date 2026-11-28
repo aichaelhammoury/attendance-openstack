@@ -39,10 +39,27 @@ Preuve : objets `expire.txt` et `expire2.txt` supprimés (`DELETE … 204`, « 2
 - `[object-expirer]` : `dequeue_from_legacy = true`
 - Service systemd `swift-object-expirer` (activé au démarrage, passage toutes les 5 min)
 
+### Lecture seule pour l'équipe – rôle `swift-viewer`
+- Problème : l'ACL laisse les comptes de service lire et écrire *dans* les conteneurs, mais pas
+  **lister** les conteneurs du projet `admin` (403). Horizon a besoin de cette liste : page vide.
+- Rôle Keystone `swift-viewer` (aucun droit OpenStack), attribué à `user-c` sur le projet `admin` :
+  `openstack role create --or-show swift-viewer`
+  `openstack role add --project admin --user user-c swift-viewer`
+- `/etc/swift/proxy-server.conf`, section `[filter:keystoneauth]` :
+  `project_reader_roles = swift-viewer` (lit tout le projet, n'écrit rien), puis
+  `sudo systemctl restart devstack@s-proxy`.
+- Preuves (2026-11-27, `user-c` sur `admin`) : liste des conteneurs OK (`class-photos`,
+  `reference-photos`) ; écriture dans `class-photos` refusée ; `server list` (Nova) refusé.
+- Donner l'accès à un autre membre : `openstack role add --project admin --user user-X swift-viewer`.
+- Dans Horizon : se connecter avec son compte, choisir le projet `admin`,
+  puis Stockage d'objet → Conteneurs.
+
 ## ⚠️ Attention
-- Relancer `./stack.sh` réécrit `proxy-server.conf` et `1.conf` : refaire ces deux configurations.
+- Relancer `./stack.sh` réécrit `proxy-server.conf` et `1.conf` : refaire ces configurations
+  (chiffrement, `project_reader_roles`, expirer).
 - Toujours lancer DevStack avec :
   `PATH=/opt/stack/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin:/usr/bin:/bin ./stack.sh`
+
 ## Lancer Terraform (WSL, utilisateur wassima)
 Prérequis : l'entrée `devstack-admin` dans `~/.config/openstack/clouds.yaml`.
 ```bash
@@ -55,3 +72,5 @@ terraform state list  # 8 lignes : 7 ressources + la source de données du proje
 ```
 Sur une installation neuve : lancer T11 **avant** T07, car T07 attribue `swift-service`
 sur `attendance` aux comptes créés ici.
+Le script T07 affiche alors « déjà présent » et « mot de passe de svc-storage absent » : c'est normal.
+Pour les tests T07 : `export SVC_PASSWORD='...'` (le même mot de passe que `TF_VAR_svc_password`).

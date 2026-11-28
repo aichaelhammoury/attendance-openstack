@@ -68,3 +68,122 @@ D – Topics et événements Kafka (T09) — Obligatoire
 - Outil : Claude
 - Prompt : « Fais ma tâche T19 du Sprint 04 : frontend adapté au mobile, page de connexion qui appelle auth-service (contrat T04), stockage sûr du token, déconnexion, page de choix du module et de la séance avec une liste simulée. »
 - Utilisation : services/web (React + Vite + TypeScript), API simulée conforme à T04, 8 tests automatiques, docs/t19-ui-web.md.
+## T09 – Topics et événements Kafka
+- Date : 2026-11-21
+- Outil : Claude
+- Prompt : « Fais la T09 : un schéma JSON par événement Kafka à partir des contrats T04 (asyncapi/events.yaml), la documentation des topics (partitions, clés, rétention) et un script pour valider les messages. »
+- Utilisation : docs/events/*.schema.json, docs/events/examples/*.json, docs/kafka-topics.md, scripts/validate_events.py ; exemples validés contre les schémas.
+## Sprint 02 — T10 · Environnement local docker-compose (E)
+
+Outil : Claude Code (Claude Opus 5.5), le 22/11/2026.
+
+Demande originale (extrait, orthographe corrigée) :
+
+> alors je te donne le projet en détails et mon sprint maintenant [...] moi c'est la personne E [...] aide-moi à compléter mes tâches dans ce sprint 2
+
+Accompagnée du guide des sprints et de la liste des tâches de E (Sprint 02).
+
+Réponse : fichiers générés, puis relus et testés par E :
+
+- `docker-compose.dev.yml` : PostgreSQL 17 + pgvector, Kafka 4.2 en KRaft (1 broker, messages de 10 Mo pour `photo.uploaded`), Swift SAIO, et un conteneur `kafka-init` qui crée les 7 topics de T09.
+- `infra/kafka/create-topics.sh`, `infra/db/init.sql` (pgvector + 5 schémas), `.env.example`, `.gitattributes` (LF pour les scripts).
+- `scripts/check-env-local.sh` : vérification automatique (base, topics, envoi d'une photo de test dans Swift).
+- `docs/env-local.md` (mode d'emploi + problèmes fréquents), `docs/iaas-paas-saas.md` (brouillon).
+
+Test sur le PC de E (Windows 11, Docker Desktop 29.9.3) : `bash scripts/check-env-local.sh` → 15 OK, 0 KO.
+
+Corrections après le premier test :
+
+- Git Bash convertissait `/opt/kafka/...` en `C:/Program Files/Git/opt/...` dans `docker exec` : ajout de `MSYS_NO_PATHCONV=1` dans le script, et du cas dans les problèmes fréquents de `docs/env-local.md`.
+- Le fichier temporaire de la photo de test est maintenant créé dans le dossier courant (ignoré par Git), car `curl` ne trouvait plus `/tmp`.
+
+### Prompts reformulés (T10)
+
+Les demandes réelles de E ont été écrites rapidement (voir l'extrait ci-dessus). Voici les mêmes demandes reformulées clairement, à réutiliser comme modèles par l'équipe.
+
+**1. Environnement local**
+
+> Je suis la personne E (DevOps & Scrum Master) du projet « Gestion d'absence par reconnaissance faciale sur OpenStack ». Voici le guide des sprints et ma liste de tâches du Sprint 02 (T10). Aide-moi à créer l'environnement de développement local :
+> 1. un fichier `docker-compose.dev.yml` à la racine du dépôt, avec PostgreSQL + pgvector, Kafka en mode KRaft (1 broker) et Swift All In One (SAIO) ;
+> 2. un fichier `infra/db/init.sql` qui active pgvector et crée un schéma par service : auth, students, faces, attendance, notification ;
+> 3. un fichier `.env.example` sans vrai mot de passe (le `.env` ne doit jamais aller dans Git) ;
+> 4. la création automatique des 7 topics Kafka de `docs/kafka-topics.md` (T09), avec 6 partitions pour `photo.stored` ;
+> 5. un moyen de vérifier en une commande que la base, Kafka et Swift fonctionnent ;
+> 6. un mode d'emploi `docs/env-local.md` : installation, lancement, arrêt, vérification, problèmes fréquents.
+>
+> Mon PC est sous Windows 11. Explique-moi ce que fait chaque fichier.
+
+**2. Installation de Docker**
+
+> Docker n'est pas installé sur mon PC (Windows 11). Explique-moi étape par étape comment installer Docker Desktop avec WSL 2, puis comment vérifier qu'il fonctionne.
+
+**3. Test et correction**
+
+> Docker est installé. Lance l'environnement local, exécute le script de vérification et corrige les erreurs s'il y en a. Note les corrections dans `docs/ai-prompts.md`.
+
+**4. Réseau OpenStack**
+
+> Prépare la partie réseau de ma tâche T10, à exécuter plus tard sur le DevStack de l'équipe :
+> 1. un script `infra/network/setup.sh` qui crée le réseau privé `private-net` (10.0.0.0/24), un routeur vers le réseau public, un security group qui n'ouvre que les ports 22, 443 et 6443, et une VM de test CirrOS avec une IP flottante ;
+> 2. le script doit pouvoir être relancé sans erreur et proposer une option pour supprimer la VM de test ;
+> 3. une documentation `docs/reseau-openstack.md` avec un schéma, la raison de chaque port ouvert et l'emplacement des captures d'écran.
+>
+> Utilise le compte `user-e` créé par B en T07, pas le compte admin.
+
+**5. Tableau IaaS / PaaS / SaaS**
+
+> Rédige le fichier `docs/iaas-paas-saas.md` pour le rapport : un tableau qui classe les composants du projet en IaaS (VM, réseau, Swift), PaaS (Kubernetes, PostgreSQL, Kafka) et SaaS (l'application de présence pour les enseignants), avec un exemple concret pour chaque couche.
+
+**6. Git et GitHub**
+
+> Pousse mon travail sur GitHub dans la branche `feature/t10-env-local`, puis dis-moi clairement ce qui est terminé, ce qui reste à faire et ce qui dépend des autres membres.
+
+
+## Sprint 02 — T10 · Réseau Neutron (E)
+
+Outil : Claude Code (Claude Opus 5.5), du 21 au 22/11/2026.
+
+Demandes (extraits) :
+
+> nous sommes dans le sprint 2 alors je suis la personne E [...] je voudrais réaliser ma tâche dans sprint 2
+
+> alors faire tout ce qui reste et tout ce qui est nécessaire svp mais il faut dire ce qui reste et ce qui n'est pas fait
+
+Réponse :
+
+- `infra/network/setup.sh` : création relançable du réseau `private-net` (10.0.0.0/24), du routeur `attendance-router`, du security group `attendance-sg` (22, 443, 6443) et de la VM CirrOS de test avec IP flottante. Option `--delete-vm` pour l'étape 16.
+- `docs/reseau-openstack.md` : schéma, justification des ports, vérifications, emplacements des captures.
+
+Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depuis son PC via Tailscale, avec `user-e`. L'IA a aidé à diagnostiquer que le catalogue annonçait l'adresse interne de WSL2 (172.20.208.98) et à configurer `clouds.yaml` avec des `*_endpoint_override` vers l'adresse Tailscale. Tout a été créé du premier coup ; SSH + `ping 8.8.8.8` validés depuis l'hôte DevStack (0 % de perte). Correction ajoutée ensuite : `--delete-vm` vérifie la connexion avant de conclure que la VM n'existe pas.
+
+## T12 – Scripts de base de données
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Guide-moi étape par étape pour la tâche T12 (rôle B) : transformer l'ERD T02 en migrations Flyway (tables rangées dans les 5 schémas de T10, clés, index, pgvector), écrire des données de test (30 étudiants, 1 module, inscriptions, une liste officielle) et vérifier que la base se crée en une commande avec le docker-compose local. »
+- Utilisation : migration V1__schema.sql, données de test R__donnees_test.sql, service Flyway dans docker-compose.dev.yml, documentation t12-database.md.
+
+## T12 – Alignement avec T04 et T09
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Corrige les écarts entre le schéma T12 et les contrats T04/T09 : identifiants UUID, tables manquantes (session_roster, recognition_jobs, notifications, refresh_tokens, processed_events), statuts des séances et des photos. »
+- Utilisation : infra/db/migrations/V1__schema.sql, docs/t12-database.md ; testé dans une base jetable (18 tables, 15 tests de contraintes).
+
+## Sprint 03 — T15 · Image Glance + template Heat (E)
+
+Outil : Claude Code (Claude Opus 5.5), le 26/11/2026.
+
+Demande (extrait) :
+
+> [guide des sprints collé] [...] oui svp commencer
+
+Prompt reformulé, réutilisable :
+
+> Je suis E (DevOps). Prépare ma tâche T15 du Sprint 03 sur le DevStack de l'équipe : un script qui envoie une image cloud Ubuntu 22.04 dans Glance (avec vérification SHA256), et un template Heat (HOT) qui crée 1 VM control-plane + 2 VM workers sur le réseau privé de T10, avec security group, paire de clés et IP flottante, en respectant le budget RAM de T01. Le script doit pouvoir créer, supprimer et recréer la stack pour prouver qu'elle est reproductible. Utilise `user-e` (rôle member), pas admin.
+
+Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` (check / image / create / status / delete / recreate), `docs/heat-stack.md`. Choix proposés par l'IA et validés par E : flavor `ds4G` existante (pas de droit de créer une flavor avec `user-e`), une seule IP flottante sur le control-plane, security group `k8s-internal` limité aux nœuds du cluster, swap désactivé par cloud-init. Exécuté sur le DevStack de l'équipe les 27 et 28/11 (create 40 s, recreate 14 s + 19 s, SSH + pings OK, delete). L'IA a aussi aidé à corriger trois problèmes : le plugin heatclient ignorait `orchestration_endpoint_override` (lanceur `osc-tailscale.py` hors Git), le chemin Windows du template était lu comme une URL (chemin relatif dans `deploy.sh`), et le NAT était perdu après le redémarrage (relance du script T06 à jour).
+## T11 – Accès en lecture à Swift pour l'équipe
+- Date : 2026-11-27
+- Outil : Claude
+- Prompt : « Farah (personne C) veut voir les photos de reference-photos dans Horizon. »
+- Utilisation : rôle swift-viewer, option project_reader_roles de keystoneauth, tests de lecture seule,
+  mise à jour de docs/t11-swift.md.

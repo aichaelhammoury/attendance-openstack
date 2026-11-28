@@ -1,0 +1,496 @@
+openapi: 3.0.3
+info:
+  title: attendance-service
+  version: 1.1.0
+  description: |
+    Séances, upload des photos de classe, présences P/A et export (T24, T27, T32, T34).
+
+    Le domaine "présences" a deux déploiements :
+      - attendance-service (cette API)
+      - storage-worker (T21, sans API) : consomme photo.uploaded, envoie l'image dans Swift
+        (class-photos, X-Delete-After lu dans la métadonnée retention-days du conteneur),
+        remplit class_photos, publie photo.stored.
+
+    Flux :
+      1. POST /sessions → copie la liste officielle et les inscrits (REST vers student-service).
+      2. POST /sessions/{id}/photos → vérifie token, type, taille ; publie photo.uploaded ; 202.
+      3. Consomme faces.recognized → enregistre les IDs reconnus et la confiance.
+      4. Quand toutes les photos de la séance sont traitées : comparaison avec la liste officielle
+         (dans les deux = P ; seulement sur la liste = A ; reconnu mais pas sur la liste = signalé),
+         écriture dans attendance, publication de attendance.generated.
+      5. L'enseignant corrige (PATCH, tracé dans audit_log) et exporte en CSV ou Excel.
+
+    Événements produits : photo.uploaded, attendance.generated, notification.send.
+    Événements consommés : faces.recognized, biometrics.erased (anonymisation).
+servers:
+  - url: https://{gateway}/api/attendance
+    variables:
+      gateway:
+        default: presence.ensa.local
+tags:
+  - name: Sessions
+  - name: Upload
+  - name: Attendance
+  - name: Export
+security:
+  - bearerAuth: []
+
+paths:
+  /sessions:
+    get:
+      tags: [Sessions]
+      summary: Lister les séances (un teacher ne voit que les siennes)
+      parameters:
+        - name: module_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Séances
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Sessions]
+      summary: Créer une séance (teacher du module)
+      description: |
+        Appelle student-service (REST, compte svc-attendance, timeout 2 s, 2 essais) :
+        GET /modules/{id}/official-list et GET /modules/{id}/enrollments. Les deux listes sont
+        copiées dans la séance, donc la suite du flux ne dépend plus de student-service.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionCreate' }
+      responses:
+        '201':
+          description: Séance créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Ce teacher n'est pas responsable du module
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: Module inconnu
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: Une séance existe déjà pour ce module à ce créneau
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: Aucune liste officielle importée pour ce module
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /sessions/{session_id}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Sessions]
+      summary: Détail d'une séance et état du traitement
+      description: L'UI interroge cet endpoint toutes les 2 s tant que status = PROCESSING.
+      responses:
+        '200':
+          description: Séance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Sessions]
+      summary: Supprimer une séance (teacher, admin) et ses photos Swift
+      responses:
+        '204':
+          description: Supprimée
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sessions/{session_id}/photos:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Upload]
+      summary: Photos de la séance et leur état
+      responses:
+        '200':
+          description: Photos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ClassPhoto' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Upload]
+      summary: Envoyer une photo de classe (teacher) — T24
+      description: |
+        L'ingress peut aussi exposer cette route sous /api/upload (T26).
+        Vérifie le token, le type et la taille, puis publie photo.uploaded (l'image est la valeur
+        du message Kafka). Le storage-worker la dépose ensuite dans Swift.
+        Jusqu'à 5 photos par séance pour une grande salle ; les résultats sont fusionnés.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Évite un double envoi si le réseau coupe
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG ou PNG, 8 Mo maximum (l'UI compresse avant l'envoi)
+      responses:
+        '202':
+          description: Photo acceptée (status = UPLOADED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassPhoto' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Limite de 5 photos atteinte
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /sessions/{session_id}/recognized:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Attendance]
+      summary: IDs reconnus et confiance, avant comparaison (T27)
+      responses:
+        '200':
+          description: Résultats bruts de reconnaissance de la séance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecognizedSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sessions/{session_id}/attendance:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Attendance]
+      summary: Liste P/A de la séance (T32, T34)
+      description: Chaque consultation est écrite dans audit_log (T42).
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [P, A] }
+      responses:
+        '200':
+          description: Liste de présence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceSheet' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: La reconnaissance n'est pas terminée (status ≠ READY)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /sessions/{session_id}/attendance/{student_id}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - name: student_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Attendance]
+      summary: Correction manuelle par l'enseignant (corrected_by + audit_log)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceCorrection' }
+      responses:
+        '200':
+          description: Présence corrigée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceRecord' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Séance inconnue ou étudiant absent de la liste officielle
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /sessions/{session_id}/export:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Export]
+      summary: Export de la liste P/A (CSV, Excel ; PDF = Bonus)
+      parameters:
+        - name: format
+          in: query
+          schema: { type: string, enum: [csv, xlsx, pdf], default: csv }
+      responses:
+        '200':
+          description: |
+            Colonnes : cne;nom;prenom;statut. Exemple : D134567890;BAAIS;Hajar;P
+          headers:
+            Content-Disposition:
+              schema: { type: string, example: 'attachment; filename="ASC-GI4_2026-11-19.csv"' }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: La reconnaissance n'est pas terminée
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    SessionId:
+      name: session_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    SessionCreate:
+      type: object
+      required: [module_id, date, start_time]
+      properties:
+        module_id: { type: string, format: uuid }
+        date: { type: string, format: date, example: '2026-11-19' }
+        start_time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '08:30' }
+        end_time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '10:30' }
+        room: { type: string, example: Amphi B }
+
+    Session:
+      allOf:
+        - $ref: '#/components/schemas/SessionCreate'
+        - type: object
+          required: [id, teacher_id, status, official_list_version, photo_count, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            module_code: { type: string, example: ASC-GI4 }
+            teacher_id: { type: string, description: ID Keystone }
+            status:
+              type: string
+              description: |
+                OPEN = pas encore de photo ; PROCESSING = au moins une photo en cours ;
+                READY = liste P/A générée ; FAILED = toutes les photos ont échoué
+              enum: [OPEN, PROCESSING, READY, FAILED]
+            official_list_version: { type: integer }
+            photo_count: { type: integer }
+            counts: { $ref: '#/components/schemas/Counts' }
+            created_at: { type: string, format: date-time }
+
+    Counts:
+      type: object
+      properties:
+        on_official_list: { type: integer }
+        present: { type: integer }
+        absent: { type: integer }
+        flagged:
+          type: integer
+          description: Reconnus mais absents de la liste officielle
+        unknown_faces:
+          type: integer
+          description: Visages détectés sans correspondance au-dessus du seuil
+
+    ClassPhoto:
+      type: object
+      required: [id, session_id, status, uploaded_at]
+      properties:
+        id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        status:
+          type: string
+          description: UPLOADED (dans Kafka) → STORED (dans Swift) → RECOGNIZED | FAILED
+          enum: [UPLOADED, STORED, RECOGNIZED, FAILED]
+        swift_container: { type: string, nullable: true, example: class-photos }
+        object_name: { type: string, nullable: true }
+        size_bytes: { type: integer }
+        checksum: { type: string, nullable: true }
+        delete_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Expiration Swift (X-Delete-After)
+        faces_detected: { type: integer, nullable: true }
+        uploaded_by: { type: string }
+        uploaded_at: { type: string, format: date-time }
+
+    RecognizedSummary:
+      type: object
+      required: [session_id, photos_total, photos_processed, recognized]
+      properties:
+        session_id: { type: string, format: uuid }
+        photos_total: { type: integer }
+        photos_processed: { type: integer }
+        unknown_faces: { type: integer }
+        recognized:
+          type: array
+          items:
+            type: object
+            required: [student_id, confidence]
+            properties:
+              student_id: { type: string, format: uuid }
+              confidence: { type: number, example: 0.83, description: Meilleur score sur toutes les photos }
+
+    AttendanceRecord:
+      type: object
+      required: [student_id, cne, first_name, last_name, status, source]
+      properties:
+        student_id: { type: string, format: uuid }
+        cne: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        status: { type: string, enum: [P, A] }
+        source: { type: string, enum: [FACE, MANUAL] }
+        confidence: { type: number, nullable: true }
+        corrected_by: { type: string, nullable: true, description: ID Keystone de l'enseignant }
+        correction_reason: { type: string, nullable: true }
+        updated_at: { type: string, format: date-time }
+
+    AttendanceSheet:
+      type: object
+      required: [session_id, counts, records, flagged]
+      properties:
+        session_id: { type: string, format: uuid }
+        counts: { $ref: '#/components/schemas/Counts' }
+        records:
+          type: array
+          description: Une ligne par étudiant de la liste officielle
+          items: { $ref: '#/components/schemas/AttendanceRecord' }
+        flagged:
+          type: array
+          description: Reconnus parmi les inscrits du module mais absents de la liste officielle
+          items:
+            type: object
+            properties:
+              student_id: { type: string, format: uuid }
+              cne: { type: string }
+              first_name: { type: string }
+              last_name: { type: string }
+              confidence: { type: number }
+
+    AttendanceCorrection:
+      type: object
+      required: [status, reason]
+      properties:
+        status: { type: string, enum: [P, A] }
+        reason: { type: string, minLength: 3, maxLength: 200, example: 'Visage caché sur la photo' }
+
+    Problem:
+      type: object
+      description: Erreur au format RFC 7807
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+  responses:
+    BadRequest:
+      description: Requête invalide
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: JWT absent, expiré ou invalide
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Rôle insuffisant ou séance d'un autre enseignant
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: Photo de plus de 8 Mo
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: Format autre que JPEG ou PNG
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: student-service ou Kafka indisponible
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

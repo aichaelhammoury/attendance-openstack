@@ -1,0 +1,13 @@
+{
+  "event_id": "e1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8",
+  "event_type": "photo.uploaded",
+  "version": "1",
+  "session_id": "3f0c2a8e-6b1d-4c7e-9a52-1d8e4b7c9f10",
+  "photo_id": "7b1e9d34-2c5a-4f8b-b6e1-0a9c3d5e7f21",
+  "content_type": "image/jpeg",
+  "size_bytes": "2457600",
+  "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "uploaded_by": "5f8e2c1a9b7d4e3f8a6c2b1d0e9f7a6b",
+  "timestamp": "2026-11-19T08:42:10Z",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+}
