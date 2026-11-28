@@ -126,7 +126,7 @@ Les IP flottantes (`172.24.4.0/24`) restent internes à WSL : le test SSH se fai
 | VM `ACTIVE`, IP flottante : `172.24.4.107` | ✅ `test-vm` (CirrOS, m1.tiny), IP privée 10.0.0.254 ; journal de démarrage : bail DHCP, route par défaut via 10.0.0.1, métadonnées OK, sshd démarré | 25/11/2026 |
 | SSH depuis le PC de E | ❌ direct impossible (IP flottante interne à WSL2, voir ci-dessus) → ✅ SSH depuis l'hôte DevStack (WSL de A), en partage d'écran avec E | 25/11/2026 |
 | `ping 8.8.8.8` depuis la VM | ✅ 3 paquets envoyés, 3 reçus, 0 % de perte (rtt moyen 52,7 ms) | 25/11/2026 |
-| VM supprimée (`--delete-vm`) | ⏳ à faire au prochain démarrage de DevStack (WSL arrêté juste après le test) | |
+| VM supprimée (`--delete-vm`) | ✅ IP flottante libérée puis `test-vm` supprimée ; `openstack server list` vide (réseau, routeur et `attendance-sg` gardés pour T15) | 27/11/2026 |
 
 ## 6. Captures d'écran
 
