@@ -1,0 +1,7 @@
+# T14 (Sprint 03) : namespace de Kafka. L'opérateur Strimzi y est installé au Sprint 04 (voir docs/t14-kafka.md).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kafka
+  labels:
+    app.kubernetes.io/part-of: attendance
