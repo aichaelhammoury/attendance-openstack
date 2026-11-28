@@ -1,0 +1,21 @@
+{
+  "event_id": "f2b3c4d5-e6f7-4081-92a3-b4c5d6e7f809",
+  "event_type": "photo.stored",
+  "version": 1,
+  "occurred_at": "2026-11-19T08:42:12Z",
+  "producer": "storage-worker",
+  "data": {
+    "session_id": "3f0c2a8e-6b1d-4c7e-9a52-1d8e4b7c9f10",
+    "photo_id": "7b1e9d34-2c5a-4f8b-b6e1-0a9c3d5e7f21",
+    "swift_container": "class-photos",
+    "object_name": "3f0c2a8e-6b1d-4c7e-9a52-1d8e4b7c9f10/7b1e9d34-2c5a-4f8b-b6e1-0a9c3d5e7f21.jpg",
+    "content_type": "image/jpeg",
+    "size_bytes": 2457600,
+    "uploaded_by": "5f8e2c1a9b7d4e3f8a6c2b1d0e9f7a6b",
+    "timestamp": "2026-11-19T08:42:10Z",
+    "candidate_student_ids": [
+      "9a1b4c6d-8e2f-4a3b-9c5d-7e1f2a3b4c5d",
+      "c2d4e6f8-1a3b-4c5d-8e7f-9a0b1c2d3e4f"
+    ]
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://presence.ensa.local/schemas/events/photo.stored.schema.json",
+  "title": "photo.stored",
+  "description": "storage-worker → face-recognition-service. La photo est dans Swift ; le message ne contient que sa référence. 6 partitions, clé session_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "version",
+    "occurred_at",
+    "producer",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant unique du message ; sert à ignorer les doublons (table processed_events)"
+    },
+    "event_type": {
+      "const": "photo.stored"
+    },
+    "version": {
+      "const": 1,
+      "description": "Version du schéma ; on l'incrémente si un champ obligatoire change"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment où le fait s'est produit (UTC)"
+    },
+    "producer": {
+      "const": "storage-worker"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "photo_id",
+        "swift_container",
+        "object_name",
+        "uploaded_by",
+        "timestamp",
+        "candidate_student_ids"
+      ],
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "photo_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "swift_container": {
+          "type": "string",
+          "const": "class-photos"
+        },
+        "object_name": {
+          "type": "string",
+          "description": "<session_id>/<photo_id>.jpg"
+        },
+        "content_type": {
+          "enum": [
+            "image/jpeg",
+            "image/png"
+          ]
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608
+        },
+        "uploaded_by": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Moment de l'upload par l'enseignant"
+        },
+        "candidate_student_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true,
+          "description": "Inscrits au module (copiés à la création de la séance) ; la comparaison se limite à eux"
+        }
+      }
+    }
+  }
+}
