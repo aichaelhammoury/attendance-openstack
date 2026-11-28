@@ -1,0 +1,23 @@
+# Preuve T15 : reproductibilité (27/11/2026), « KEY_NAME=wassima-wsl bash infra/heat/deploy.sh recreate »
+# Suppression complète en 14 s, recréation identique en 19 s (CREATE_COMPLETE).
+$ openstack stack event list k8s
+2026-11-27 12:04:22Z 3b0066eb-fe6c-4a04-a0a7-5b892fd48fc0 [k8s]: CREATE_IN_PROGRESS  Stack CREATE started
+2026-11-27 12:04:22Z 76c98dd1-ebf5-4e65-8735-86660891293e [k8s.k8s_internal_sg]: CREATE_IN_PROGRESS  state changed
+2026-11-27 12:04:23Z 26fca8ff-7c7d-4b76-82a6-7c46949454dd [k8s.k8s_internal_sg]: CREATE_COMPLETE  state changed
+2026-11-27 12:04:23Z aecbf365-6b99-4bd0-b756-447ed9d3ad20 [k8s.workers]: CREATE_IN_PROGRESS  state changed
+2026-11-27 12:04:23Z fd9ac6ab-8866-43ef-a0e2-5b20546566cc [k8s.control_plane_port]: CREATE_IN_PROGRESS  state changed
+2026-11-27 12:04:24Z db320af4-5347-42fc-b099-eaade071b6b5 [k8s.control_plane_port]: CREATE_COMPLETE  state changed
+2026-11-27 12:04:24Z 4bc576e2-36e1-482a-9aaf-1e0e47e2b35d [k8s.control_plane]: CREATE_IN_PROGRESS  state changed
+2026-11-27 12:04:24Z d293e514-4107-45cf-b29f-69347d0f1c13 [k8s.control_plane_fip]: CREATE_IN_PROGRESS  state changed
+2026-11-27 12:04:26Z 062416ee-914c-4f39-913e-d77f1bff4243 [k8s.control_plane_fip]: CREATE_COMPLETE  state changed
+2026-11-27 12:04:31Z b7208aa2-4e08-47be-adef-2aeeffe5fbed [k8s.control_plane]: CREATE_COMPLETE  state changed
+2026-11-27 12:04:32Z b82e1d4f-52d4-48d0-97b9-2b7b8284115d [k8s.workers]: CREATE_COMPLETE  state changed
+2026-11-27 12:04:32Z cced4882-1bbe-4d79-8c95-ef9ed78c3858 [k8s]: CREATE_COMPLETE  Stack CREATE completed successfully
+$ openstack server list
++--------------+--------+--------------------------------------+--------+
+| Name         | Status | Networks                             | Flavor |
++--------------+--------+--------------------------------------+--------+
+| k8s-worker-0 | ACTIVE | private-net=10.0.0.166               | ds4G   |
+| k8s-worker-1 | ACTIVE | private-net=10.0.0.167               | ds4G   |
+| k8s-cp       | ACTIVE | private-net=10.0.0.232, 172.24.4.251 | ds4G   |
++--------------+--------+--------------------------------------+--------+

@@ -162,3 +162,17 @@ Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depui
 - Outil : Claude
 - Prompt : « Corrige les écarts entre le schéma T12 et les contrats T04/T09 : identifiants UUID, tables manquantes (session_roster, recognition_jobs, notifications, refresh_tokens, processed_events), statuts des séances et des photos. »
 - Utilisation : infra/db/migrations/V1__schema.sql, docs/t12-database.md ; testé dans une base jetable (18 tables, 15 tests de contraintes).
+
+## Sprint 03 — T15 · Image Glance + template Heat (E)
+
+Outil : Claude Code (Claude Opus 5.5), le 26/11/2026.
+
+Demande (extrait) :
+
+> [guide des sprints collé] [...] oui svp commencer
+
+Prompt reformulé, réutilisable :
+
+> Je suis E (DevOps). Prépare ma tâche T15 du Sprint 03 sur le DevStack de l'équipe : un script qui envoie une image cloud Ubuntu 22.04 dans Glance (avec vérification SHA256), et un template Heat (HOT) qui crée 1 VM control-plane + 2 VM workers sur le réseau privé de T10, avec security group, paire de clés et IP flottante, en respectant le budget RAM de T01. Le script doit pouvoir créer, supprimer et recréer la stack pour prouver qu'elle est reproductible. Utilise `user-e` (rôle member), pas admin.
+
+Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` (check / image / create / status / delete / recreate), `docs/heat-stack.md`. Choix proposés par l'IA et validés par E : flavor `ds4G` existante (pas de droit de créer une flavor avec `user-e`), une seule IP flottante sur le control-plane, security group `k8s-internal` limité aux nœuds du cluster, swap désactivé par cloud-init. Exécuté sur le DevStack de l'équipe les 27 et 28/11 (create 40 s, recreate 14 s + 19 s, SSH + pings OK, delete). L'IA a aussi aidé à corriger trois problèmes : le plugin heatclient ignorait `orchestration_endpoint_override` (lanceur `osc-tailscale.py` hors Git), le chemin Windows du template était lu comme une URL (chemin relatif dans `deploy.sh`), et le NAT était perdu après le redémarrage (relance du script T06 à jour).

@@ -1,0 +1,25 @@
+# Preuve T15 (27/11/2026) : Horizon n'a pas le menu Orchestration (heat-dashboard absent), donc preuve en CLI, user-e depuis le PC de E.
+$ openstack stack list
++------------+-----------------+----------------------+
+| Stack Name | Stack Status    | Creation Time        |
++------------+-----------------+----------------------+
+| k8s        | CREATE_COMPLETE | 2026-11-27T11:23:10Z |
++------------+-----------------+----------------------+
+$ openstack stack resource list k8s
++--------------------+----------------------------+-----------------+
+| resource_name      | resource_type              | resource_status |
++--------------------+----------------------------+-----------------+
+| workers            | OS::Heat::ResourceGroup    | CREATE_COMPLETE |
+| control_plane      | OS::Nova::Server           | CREATE_COMPLETE |
+| control_plane_fip  | OS::Neutron::FloatingIP    | CREATE_COMPLETE |
+| control_plane_port | OS::Neutron::Port          | CREATE_COMPLETE |
+| k8s_internal_sg    | OS::Neutron::SecurityGroup | CREATE_COMPLETE |
++--------------------+----------------------------+-----------------+
+$ openstack server list
++--------------+--------+--------------------------------------+--------+
+| Name         | Status | Networks                             | Flavor |
++--------------+--------+--------------------------------------+--------+
+| k8s-worker-0 | ACTIVE | private-net=10.0.0.239               | ds4G   |
+| k8s-worker-1 | ACTIVE | private-net=10.0.0.115               | ds4G   |
+| k8s-cp       | ACTIVE | private-net=10.0.0.193, 172.24.4.195 | ds4G   |
++--------------+--------+--------------------------------------+--------+

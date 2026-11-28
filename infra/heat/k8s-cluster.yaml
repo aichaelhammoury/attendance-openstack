@@ -1,0 +1,144 @@
+heat_template_version: 2018-08-31
+
+description: >
+  T15 (Sprint 03) : les 3 VM du futur cluster Kubernetes (k3s, Sprint 04).
+  1 control-plane + 2 workers sur le réseau privé de T10, avec la clé SSH,
+  le security group attendance-sg et une IP flottante pour le control-plane.
+  Lancer avec infra/heat/deploy.sh (voir docs/heat-stack.md).
+
+parameters:
+  image:
+    type: string
+    default: ubuntu-22.04
+    description: Image Glance Ubuntu 22.04 (envoyée par deploy.sh image)
+    constraints:
+      - custom_constraint: glance.image
+  flavor_control_plane:
+    type: string
+    default: ds4G
+    description: Flavor du control-plane (budget T01 ≈ 3 Go ; ds4G = 4 Go, 4 vCPU, 20 Go disque)
+    constraints:
+      - custom_constraint: nova.flavor
+  flavor_worker:
+    type: string
+    default: ds4G
+    description: Flavor des workers (budget T01 ≈ 5 Go ; ds4G = 4 Go, 4 vCPU, 20 Go disque)
+    constraints:
+      - custom_constraint: nova.flavor
+  key_name:
+    type: string
+    default: attendance-e
+    description: Paire de clés SSH déjà importée par infra/network/setup.sh
+    constraints:
+      - custom_constraint: nova.keypair
+  private_network:
+    type: string
+    default: private-net
+    description: Réseau privé créé en T10
+    constraints:
+      - custom_constraint: neutron.network
+  private_subnet:
+    type: string
+    default: private-subnet
+    description: Sous-réseau 10.0.0.0/24 créé en T10
+    constraints:
+      - custom_constraint: neutron.subnet
+  external_network:
+    type: string
+    default: public
+    description: Réseau externe où prendre l'IP flottante
+    constraints:
+      - custom_constraint: neutron.network
+  admin_security_group:
+    type: string
+    default: attendance-sg
+    description: Security group de T10 (TCP 22, 443, 6443 depuis l'extérieur)
+
+resources:
+  # Trafic interne du cluster : les 3 VM se parlent librement entre elles
+  # (kubelet 10250, flannel VXLAN 8472/udp, etc.), mais rien d'autre n'entre.
+  # « remote_group_id » sans valeur = « depuis les membres de ce même groupe ».
+  k8s_internal_sg:
+    type: OS::Neutron::SecurityGroup
+    properties:
+      name:
+        list_join: ['-', [{get_param: 'OS::stack_name'}, 'internal']]
+      description: T15 - trafic libre entre les noeuds du cluster uniquement
+      rules:
+        - {direction: ingress, ethertype: IPv4, protocol: tcp, remote_mode: remote_group_id}
+        - {direction: ingress, ethertype: IPv4, protocol: udp, remote_mode: remote_group_id}
+        - {direction: ingress, ethertype: IPv4, protocol: icmp, remote_mode: remote_group_id}
+
+  # ---------- Control-plane ----------
+  control_plane_port:
+    type: OS::Neutron::Port
+    properties:
+      network: {get_param: private_network}
+      fixed_ips:
+        - subnet: {get_param: private_subnet}
+      security_groups:
+        - {get_param: admin_security_group}
+        - {get_resource: k8s_internal_sg}
+
+  control_plane:
+    type: OS::Nova::Server
+    properties:
+      name:
+        list_join: ['-', [{get_param: 'OS::stack_name'}, 'cp']]
+      image: {get_param: image}
+      flavor: {get_param: flavor_control_plane}
+      key_name: {get_param: key_name}
+      networks:
+        - port: {get_resource: control_plane_port}
+      user_data_format: RAW
+      user_data: |
+        #cloud-config
+        # Préparation minimale pour k3s (installé au Sprint 04, T16)
+        timezone: Africa/Casablanca
+        runcmd:
+          - swapoff -a
+          - sed -i '/ swap / s/^/#/' /etc/fstab
+
+  control_plane_fip:
+    type: OS::Neutron::FloatingIP
+    properties:
+      floating_network: {get_param: external_network}
+      port_id: {get_resource: control_plane_port}
+
+  # ---------- Workers (2, identiques) ----------
+  workers:
+    type: OS::Heat::ResourceGroup
+    properties:
+      count: 2
+      resource_def:
+        type: OS::Nova::Server
+        properties:
+          name:
+            list_join: ['-', [{get_param: 'OS::stack_name'}, 'worker', '%index%']]
+          image: {get_param: image}
+          flavor: {get_param: flavor_worker}
+          key_name: {get_param: key_name}
+          networks:
+            - network: {get_param: private_network}
+              subnet: {get_param: private_subnet}
+          security_groups:
+            - {get_param: admin_security_group}
+            - {get_resource: k8s_internal_sg}
+          user_data_format: RAW
+          user_data: |
+            #cloud-config
+            timezone: Africa/Casablanca
+            runcmd:
+              - swapoff -a
+              - sed -i '/ swap / s/^/#/' /etc/fstab
+
+outputs:
+  control_plane_floating_ip:
+    description: IP flottante du control-plane (SSH ubuntu@..., API Kubernetes :6443)
+    value: {get_attr: [control_plane_fip, floating_ip_address]}
+  control_plane_private_ip:
+    description: IP privée du control-plane
+    value: {get_attr: [control_plane_port, fixed_ips, 0, ip_address]}
+  worker_private_ips:
+    description: IP privées des workers, par réseau (joignables en SSH via le control-plane)
+    value: {get_attr: [workers, networks]}
