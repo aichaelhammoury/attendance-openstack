@@ -1,0 +1,250 @@
+openapi: 3.0.3
+info:
+  title: auth-service
+  version: 1.1.0
+  description: |
+    Authentification via OpenStack Keystone (projet "attendance").
+    Les utilisateurs, rôles (teacher, admin) et comptes de service (svc-storage, svc-recognition, …)
+    sont créés dans Keystone (T07) : auth-service ne gère aucun mot de passe.
+
+    POST /login vérifie les identifiants auprès de Keystone (POST /v3/auth/tokens), lit les rôles
+    de l'utilisateur sur le projet "attendance", puis renvoie un JWT signé RS256 par auth-service.
+    Les autres services valident ce JWT localement (middleware, clé publique de /.well-known/jwks.json),
+    sans rappeler Keystone à chaque requête.
+
+    Claims du JWT : sub (ID utilisateur Keystone), name, email, roles (["teacher"] | ["admin"] |
+    ["service"]), iat, exp (15 min).
+servers:
+  - url: https://{gateway}/api/auth
+    variables:
+      gateway:
+        default: presence.ensa.local
+tags:
+  - name: Session
+  - name: Users
+  - name: Keys
+security:
+  - bearerAuth: []
+
+paths:
+  /login:
+    post:
+      tags: [Session]
+      summary: Connexion (identifiants vérifiés par Keystone)
+      description: Aussi utilisé par les comptes de service (svc-*) pour obtenir leur jeton.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: L'utilisateur n'a aucun rôle sur le projet attendance
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /refresh:
+    post:
+      tags: [Session]
+      summary: Nouveau JWT à partir du refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Nouveau couple de jetons (l'ancien refresh token est révoqué)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /logout:
+    post:
+      tags: [Session]
+      summary: Révoquer le refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204':
+          description: Déconnecté
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me:
+    get:
+      tags: [Session]
+      summary: Profil de l'utilisateur connecté
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /users:
+    get:
+      tags: [Users]
+      summary: Lister les utilisateurs Keystone du projet (admin)
+      description: Lecture seule. Sert par exemple à choisir l'enseignant d'un module.
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [teacher, admin]
+      responses:
+        '200':
+          description: Utilisateurs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /.well-known/jwks.json:
+    get:
+      tags: [Keys]
+      summary: Clés publiques pour vérifier les JWT
+      security: []
+      responses:
+        '200':
+          description: JSON Web Key Set (à mettre en cache 1 h)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Jwks' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, example: 'prof.alami' }
+        password: { type: string, format: password }
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+
+    TokenPair:
+      type: object
+      required: [access_token, token_type, expires_in, refresh_token, user]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, example: 900 }
+        refresh_token:
+          type: string
+          description: Durée de vie 8 h ; absent pour les comptes de service
+        user: { $ref: '#/components/schemas/User' }
+
+    User:
+      type: object
+      required: [id, username, roles]
+      properties:
+        id:
+          type: string
+          description: ID utilisateur Keystone
+          example: '8c3b1f0e6a2d4f7b9e1c5a3d2b4f6e8a'
+        username: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [teacher, admin, service]
+
+    Jwks:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            properties:
+              kty: { type: string, example: RSA }
+              kid: { type: string }
+              use: { type: string, example: sig }
+              alg: { type: string, example: RS256 }
+              n: { type: string }
+              e: { type: string, example: AQAB }
+
+    Problem:
+      type: object
+      description: Erreur au format RFC 7807
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+  responses:
+    BadRequest:
+      description: Requête invalide
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Identifiants ou jeton invalides
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Rôle insuffisant
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Trop de tentatives (5 par minute et par IP)
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: Keystone indisponible
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

@@ -1,0 +1,258 @@
+asyncapi: 2.6.0
+info:
+  title: Événements Kafka — gestion d'absence par reconnaissance faciale
+  version: 1.1.0
+  description: |
+    Les 5 topics du guide des sprints (T09) + 2 ajouts pour les photos de référence et le RGPD.
+
+    - Clé de message : session_id (ou student_id pour les topics étudiants), pour garder l'ordre.
+    - Partitions : 6 pour photo.stored (≥ 5 pods de reconnaissance max), 3 pour les autres.
+    - Messages JSON en snake_case avec la même enveloppe (EventEnvelope), sauf photo.uploaded
+      dont la valeur est l'image brute et les métadonnées sont dans les en-têtes Kafka.
+    - Livraison au moins une fois : chaque consommateur garde les event_id traités
+      (table processed_events) et ignore les doublons (T39).
+    - traceparent (OpenTelemetry) est propagé dans les en-têtes Kafka (T45).
+servers:
+  local:
+    url: localhost:9092
+    protocol: kafka
+    description: docker-compose.dev.yml (KRaft, 1 broker)
+  devstack:
+    url: attendance-kafka-bootstrap.kafka.svc:9092
+    protocol: kafka
+    description: Strimzi sur le cluster k3s
+
+channels:
+  photo.uploaded:
+    description: |
+      3 partitions. attendance-service → storage-worker.
+      La valeur est l'image (8 Mo max). Réglages du topic (KafkaTopic Strimzi) :
+      max.message.bytes = 10485760, retention.ms = 3600000 (1 h : donnée biométrique, ne doit pas
+      rester dans Kafka). Côté broker, message.max.bytes ≥ 10485760 ; côté consommateur,
+      max.partition.fetch.bytes ≥ 10485760.
+    publish:
+      message: { $ref: '#/components/messages/PhotoUploaded' }
+    subscribe:
+      message: { $ref: '#/components/messages/PhotoUploaded' }
+
+  photo.stored:
+    description: 6 partitions. storage-worker → face-recognition-service (groupe recognition).
+    publish:
+      message: { $ref: '#/components/messages/PhotoStored' }
+    subscribe:
+      message: { $ref: '#/components/messages/PhotoStored' }
+
+  faces.recognized:
+    description: 3 partitions. face-recognition-service → attendance-service. Un message par photo, y compris en cas d'échec.
+    publish:
+      message: { $ref: '#/components/messages/FacesRecognized' }
+    subscribe:
+      message: { $ref: '#/components/messages/FacesRecognized' }
+
+  attendance.generated:
+    description: 3 partitions. attendance-service → notification-service (liste P/A prête).
+    publish:
+      message: { $ref: '#/components/messages/AttendanceGenerated' }
+    subscribe:
+      message: { $ref: '#/components/messages/AttendanceGenerated' }
+
+  notification.send:
+    description: 3 partitions, clé = destinataire. N'importe quel service → notification-service.
+    publish:
+      message: { $ref: '#/components/messages/NotificationSend' }
+    subscribe:
+      message: { $ref: '#/components/messages/NotificationSend' }
+
+  reference.photo.uploaded:
+    description: (ajout) 3 partitions, clé = student_id. student-service → face-recognition-service (recalcul de l'embedding, T18).
+    publish:
+      message: { $ref: '#/components/messages/ReferencePhotoUploaded' }
+    subscribe:
+      message: { $ref: '#/components/messages/ReferencePhotoUploaded' }
+
+  biometrics.erased:
+    description: (ajout) 3 partitions, clé = student_id. student-service → face-recognition-service (supprime les embeddings) et attendance-service (anonymise). T42.
+    publish:
+      message: { $ref: '#/components/messages/BiometricsErased' }
+    subscribe:
+      message: { $ref: '#/components/messages/BiometricsErased' }
+
+components:
+  messages:
+    PhotoUploaded:
+      name: photo.uploaded
+      contentType: application/octet-stream
+      headers:
+        type: object
+        required: [event_id, event_type, version, session_id, photo_id, content_type, uploaded_by, timestamp]
+        properties:
+          event_id: { type: string, format: uuid }
+          event_type: { type: string, const: photo.uploaded }
+          version: { type: string, const: '1' }
+          session_id: { type: string, format: uuid }
+          photo_id: { type: string, format: uuid }
+          content_type: { type: string, enum: [image/jpeg, image/png] }
+          size_bytes: { type: string, description: Taille en octets (≤ 8388608) }
+          sha256: { type: string, description: Empreinte vérifiée par le storage-worker }
+          uploaded_by: { type: string, description: ID Keystone de l'enseignant }
+          timestamp: { type: string, format: date-time }
+          traceparent: { type: string }
+      payload:
+        type: string
+        format: binary
+        description: Octets de l'image
+
+    PhotoStored:
+      name: photo.stored
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EventEnvelope'
+          - type: object
+            properties:
+              data:
+                type: object
+                required: [session_id, photo_id, swift_container, object_name, uploaded_by, timestamp, candidate_student_ids]
+                properties:
+                  session_id: { type: string, format: uuid }
+                  photo_id: { type: string, format: uuid }
+                  swift_container: { type: string, example: class-photos }
+                  object_name: { type: string, example: '3f0c…/7b1e….jpg' }
+                  content_type: { type: string, enum: [image/jpeg, image/png] }
+                  size_bytes: { type: integer, maximum: 8388608 }
+                  uploaded_by: { type: string }
+                  timestamp: { type: string, format: date-time }
+                  candidate_student_ids:
+                    type: array
+                    description: Inscrits au module (copie faite à la création de la séance) ; la comparaison se limite à eux (T28)
+                    items: { type: string, format: uuid }
+
+    FacesRecognized:
+      name: faces.recognized
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EventEnvelope'
+          - type: object
+            properties:
+              data:
+                type: object
+                required: [session_id, photo_id, status, recognized, unknown_faces]
+                properties:
+                  session_id: { type: string, format: uuid }
+                  photo_id: { type: string, format: uuid }
+                  status: { type: string, enum: [COMPLETED, FAILED] }
+                  error_code:
+                    type: string
+                    description: Si FAILED — SWIFT_READ_ERROR, INVALID_IMAGE, NO_FACE_DETECTED, MODEL_ERROR
+                  model_version: { type: string }
+                  threshold: { type: number, example: 0.363 }
+                  faces_detected: { type: integer, example: 28 }
+                  recognized:
+                    type: array
+                    items:
+                      type: object
+                      required: [student_id, score]
+                      properties:
+                        student_id: { type: string, format: uuid }
+                        score: { type: number, example: 0.83 }
+                  unknown_faces: { type: integer, example: 2 }
+                  processing_ms: { type: integer }
+
+    AttendanceGenerated:
+      name: attendance.generated
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EventEnvelope'
+          - type: object
+            properties:
+              data:
+                type: object
+                required: [session_id, module_code, date, teacher_email, present, absent]
+                properties:
+                  session_id: { type: string, format: uuid }
+                  module_code: { type: string, example: ASC-GI4 }
+                  module_name: { type: string }
+                  date: { type: string, format: date }
+                  start_time: { type: string, example: '08:30' }
+                  teacher_email: { type: string, format: email }
+                  present: { type: integer }
+                  absent: { type: integer }
+                  flagged: { type: integer }
+                  unknown_faces: { type: integer }
+                  absent_student_ids:
+                    type: array
+                    description: Pour le Bonus « absences répétées »
+                    items: { type: string, format: uuid }
+
+    NotificationSend:
+      name: notification.send
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EventEnvelope'
+          - type: object
+            properties:
+              data:
+                type: object
+                required: [to, template, params]
+                properties:
+                  to:
+                    type: string
+                    description: Adresse e-mail, ou "admins" pour la boîte de l'administration (configurée)
+                  template:
+                    type: string
+                    enum: [RECOGNITION_FAILED, REFERENCE_PHOTO_REJECTED, BIOMETRICS_ERASED, REPEATED_ABSENCE]
+                  params:
+                    type: object
+                    additionalProperties: true
+                    example: { module_code: ASC-GI4, date: '2026-11-19', reason: NO_FACE_DETECTED }
+                  session_id: { type: string, format: uuid }
+
+    ReferencePhotoUploaded:
+      name: reference.photo.uploaded
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EventEnvelope'
+          - type: object
+            properties:
+              data:
+                type: object
+                required: [student_id, photo_ids]
+                properties:
+                  student_id: { type: string, format: uuid }
+                  photo_ids:
+                    type: array
+                    description: Toutes les photos actuelles de l'étudiant (l'embedding est leur moyenne)
+                    items: { type: string, format: uuid }
+                  swift_container: { type: string, example: reference-photos }
+
+    BiometricsErased:
+      name: biometrics.erased
+      contentType: application/json
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/EventEnvelope'
+          - type: object
+            properties:
+              data:
+                type: object
+                required: [student_id, reason]
+                properties:
+                  student_id: { type: string, format: uuid }
+                  reason: { type: string, enum: [ERASURE_REQUEST, CONSENT_WITHDRAWN, STUDENT_REMOVED] }
+                  requested_by: { type: string }
+
+  schemas:
+    EventEnvelope:
+      type: object
+      required: [event_id, event_type, version, occurred_at, producer, data]
+      properties:
+        event_id: { type: string, format: uuid }
+        event_type: { type: string, example: photo.stored }
+        version: { type: integer, example: 1 }
+        occurred_at: { type: string, format: date-time }
+        producer: { type: string, example: storage-worker }
+        data: { type: object }
