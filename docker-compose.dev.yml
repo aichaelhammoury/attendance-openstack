@@ -29,6 +29,27 @@ services:
       timeout: 5s
       retries: 10
 
+  # Crée les tables (migrations) puis les données de test, et s'arrête (T12)
+  flyway:
+    image: flyway/flyway:11.3.0
+    container_name: attendance-flyway
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-attendance}
+      FLYWAY_USER: ${POSTGRES_USER:-attendance}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD}
+      # migrations = structure (partout) ; seed = données de test (local seulement)
+      FLYWAY_LOCATIONS: filesystem:/flyway/migrations,filesystem:/flyway/seed
+      FLYWAY_CONNECT_RETRIES: 10
+      FLYWAY_DEFAULT_SCHEMA: public
+    volumes:
+      - ./infra/db/migrations:/flyway/migrations:ro
+      - ./infra/db/seed:/flyway/seed:ro
+    command: migrate
+    restart: "no"
+
   kafka:
     image: apache/kafka:4.2.2
     container_name: attendance-kafka

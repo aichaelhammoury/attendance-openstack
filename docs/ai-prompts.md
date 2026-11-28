@@ -151,3 +151,8 @@ Réponse :
 
 Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depuis son PC via Tailscale, avec `user-e`. L'IA a aidé à diagnostiquer que le catalogue annonçait l'adresse interne de WSL2 (172.20.208.98) et à configurer `clouds.yaml` avec des `*_endpoint_override` vers l'adresse Tailscale. Tout a été créé du premier coup ; SSH + `ping 8.8.8.8` validés depuis l'hôte DevStack (0 % de perte). Correction ajoutée ensuite : `--delete-vm` vérifie la connexion avant de conclure que la VM n'existe pas.
 
+## T12 – Scripts de base de données
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Guide-moi étape par étape pour la tâche T12 (rôle B) : transformer l'ERD T02 en migrations Flyway (tables rangées dans les 5 schémas de T10, clés, index, pgvector), écrire des données de test (30 étudiants, 1 module, inscriptions, une liste officielle) et vérifier que la base se crée en une commande avec le docker-compose local. »
+- Utilisation : migration V1__schema.sql, données de test R__donnees_test.sql, service Flyway dans docker-compose.dev.yml, documentation t12-database.md.
