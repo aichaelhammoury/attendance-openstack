@@ -8,7 +8,7 @@ Basé sur l'ERD T02 (Wassima, `docs/database/`) et l'environnement local T10 (Ai
 | Fichier | Rôle |
 |---|---|
 | `infra/db/init.sql` (T10) | Active pgvector et crée les 5 schémas au premier démarrage du conteneur |
-| `infra/db/migrations/V1__schema.sql` | Les 11 tables, clés étrangères, contraintes `CHECK`, index et index HNSW |
+| `infra/db/migrations/V1__schema.sql` | Les 18 tables, clés étrangères, contraintes `CHECK`, index et index HNSW |
 | `infra/db/seed/R__donnees_test.sql` | Données de test (environnement local uniquement) |
 | `docker-compose.dev.yml` (service `flyway`) | Exécute les migrations puis les données de test, et s'arrête |
 
@@ -29,7 +29,9 @@ docker exec attendance-postgres psql -U attendance -d attendance -c '\dt (studen
 docker exec attendance-postgres psql -U attendance -d attendance -c 'SELECT count(*) FROM students.students;'
 ```
 
-Résultat attendu : `Successfully applied 2 migrations`, 11 tables, 30 étudiants.
+Résultat attendu : `Successfully applied 2 migrations`, 18 tables, 30 étudiants.
+
+> Si vous aviez déjà lancé l'ancienne version de V1 (identifiants numériques), repartez de zéro avec `down -v` (section suivante) : Flyway refuse une migration déjà appliquée qui a changé.
 
 Repartir de zéro (efface les données locales) :
 
@@ -43,10 +45,10 @@ docker compose -f docker-compose.dev.yml up -d flyway
 | Schéma | Tables |
 |---|---|
 | `students` | `students`, `modules`, `enrollments`, `official_lists` |
-| `faces` | `reference_photos`, `consents`, `embeddings` |
-| `attendance` | `sessions`, `class_photos`, `attendance` |
-| `auth` | `audit_log` |
-| `notification` | (vide pour l'instant) |
+| `faces` | `reference_photos`, `consents`, `embeddings`, `recognition_jobs`, `processed_events` |
+| `attendance` | `sessions`, `session_roster`, `class_photos`, `attendance`, `processed_events` |
+| `auth` | `refresh_tokens`, `audit_log` |
+| `notification` | `notifications`, `processed_events` |
 | `public` | `flyway_schema_history` (table interne de Flyway) |
 
 ## Différences avec l'ERD T02
@@ -57,6 +59,20 @@ docker compose -f docker-compose.dev.yml up -d flyway
 - `ON DELETE CASCADE` sur les données biométriques (`reference_photos`, `consents`, `embeddings`) : supprimer un étudiant supprime ses données de visage (RGPD).
 - Contraintes ajoutées : format `academic_year` (`2026-2027`), checksum SHA-256 en hexadécimal, `end_time > start_time`, `corrected_by` et `corrected_at` remplis ensemble.
 - `timestamptz` au lieu de `timestamp` (heure avec fuseau).
+
+## Alignement avec T04 (API) et T09 (Kafka)
+
+- **Identifiants en UUID** (`gen_random_uuid()`) au lieu de `serial` : les API T04 et les messages Kafka T09 transportent des UUID (`student_id`, `session_id`, `photo_id`). `audit_log.id` reste un `bigserial` (jamais exposé).
+- **Tables ajoutées** :
+  - `attendance.session_roster` : copie de la liste officielle et des inscrits à la création de la séance (seul appel REST entre services, T04) ;
+  - `faces.recognition_jobs` : une ligne par photo analysée (`GET /jobs` de face-recognition) ;
+  - `notification.notifications` : historique des e-mails, adresse masquée (`GET /notifications`) ;
+  - `auth.refresh_tokens` : jetons de rafraîchissement, stockés sous forme de hash SHA-256 ;
+  - `processed_events` dans `faces`, `attendance` et `notification` : `event_id` déjà traités, pour ignorer les doublons Kafka (T09, T39).
+- **Statuts** : `sessions.status` (OPEN, PROCESSING, READY, FAILED) et `class_photos.status` (UPLOADED, STORED, RECOGNIZED, FAILED), comme dans T04.
+- **Colonnes ajoutées** : `sessions.teacher_email` (nécessaire à `attendance.generated`), `official_list_version`, `created_at` ; `class_photos.content_type`, `size_bytes` (8 Mo max), `delete_at`, `faces_detected`, `uploaded_by` ; `attendance.source` (FACE ou MANUAL), `correction_reason`, `updated_at`.
+- `class_photos.swift_object` est vide tant que la photo est `UPLOADED` ; il devient obligatoire à `STORED`.
+- `attendance.confidence` accepte -1 à 1 : c'est l'échelle de la similarité cosinus.
 
 ## Pourquoi Flyway
 
@@ -80,6 +96,8 @@ docker compose -f docker-compose.dev.yml up -d flyway
 | Données de test lancées 2 fois | 1re fois : 1 / 30 / 30 / 30 lignes ; 2e fois : `INSERT 0 0` partout (pas de doublon) |
 | `up -d flyway` | `Successfully applied 2 migrations`, comptage `30 / 1 / 30 / 30` |
 | Relance de Flyway | `Schema is up to date. No migration necessary.` |
+| Version UUID (alignement T04/T09), base jetable | 18 tables, `id` de type `uuid`, données de test 2 fois sans doublon (30 / 30 / 30) |
+| Scénario complet (séance → liste → photo → reconnaissance → présence → notification) | 15 tests OK : les cas interdits sont refusés (photo `STORED` sans objet Swift, photo de 9 Mo, job `FAILED` sans `error_code`, correction sans auteur, statut inconnu, `event_id` en double) |
 | `down -v` puis `up -d flyway` | Même résultat : la base est reproductible |
 
 ## Limites et suite

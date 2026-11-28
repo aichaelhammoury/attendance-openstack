@@ -156,3 +156,9 @@ Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depui
 - Outil : Claude
 - Prompt : « Guide-moi étape par étape pour la tâche T12 (rôle B) : transformer l'ERD T02 en migrations Flyway (tables rangées dans les 5 schémas de T10, clés, index, pgvector), écrire des données de test (30 étudiants, 1 module, inscriptions, une liste officielle) et vérifier que la base se crée en une commande avec le docker-compose local. »
 - Utilisation : migration V1__schema.sql, données de test R__donnees_test.sql, service Flyway dans docker-compose.dev.yml, documentation t12-database.md.
+
+## T12 – Alignement avec T04 et T09
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Corrige les écarts entre le schéma T12 et les contrats T04/T09 : identifiants UUID, tables manquantes (session_roster, recognition_jobs, notifications, refresh_tokens, processed_events), statuts des séances et des photos. »
+- Utilisation : infra/db/migrations/V1__schema.sql, docs/t12-database.md ; testé dans une base jetable (18 tables, 15 tests de contraintes).
