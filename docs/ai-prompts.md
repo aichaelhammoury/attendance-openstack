@@ -62,3 +62,9 @@ D – Topics et événements Kafka (T09) — Obligatoire
 - Outil : Claude
 - Prompt : « On a déjà fait T11 : vérifie avec moi que tout est fait (fichier des prompts, commits GitHub). »
 - Utilisation : contrôle point par point, ajout de la section « Lancer Terraform » dans docs/t11-swift.md.
+
+## T19 – Squelette de l'interface web
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Fais ma tâche T19 du Sprint 04 : frontend adapté au mobile, page de connexion qui appelle auth-service (contrat T04), stockage sûr du token, déconnexion, page de choix du module et de la séance avec une liste simulée. »
+- Utilisation : services/web (React + Vite + TypeScript), API simulée conforme à T04, 8 tests automatiques, docs/t19-ui-web.md.
