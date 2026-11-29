@@ -14,24 +14,11 @@ import numpy as np
 import psutil
 
 
+from face_features import decode_image, embeddings, load_models
+
+
 def read_image(path):
-    image = cv2.imdecode(np.frombuffer(path.read_bytes(), dtype=np.uint8), cv2.IMREAD_COLOR)
-    if image is None:
-        raise ValueError(f"Image illisible : {path}")
-    return image
-
-
-def embeddings(image, detector, recognizer):
-    height, width = image.shape[:2]
-    detector.setInputSize((width, height))
-    _, faces = detector.detect(image)
-    vectors = []
-    if faces is not None:
-        for face in faces:
-            crop = recognizer.alignCrop(image, face)
-            vector = recognizer.feature(crop).flatten()
-            vectors.append(vector / np.linalg.norm(vector))
-    return vectors
+    return decode_image(path.read_bytes())
 
 
 def main():
@@ -70,16 +57,7 @@ def main():
     if set(roster.values()) & {path for path, _ in sessions}:
         parser.error("Les références et les photos de séance doivent être distinctes.")
 
-    cv2.setNumThreads(1)
-    cv2.ocl.setUseOpenCL(False)
-    detector = cv2.FaceDetectorYN.create(
-        str(args.models / "face_detection_yunet_2023mar.onnx"), "", (320, 320),
-        0.6, 0.3, 5000, cv2.dnn.DNN_BACKEND_OPENCV, cv2.dnn.DNN_TARGET_CPU,
-    )
-    recognizer = cv2.FaceRecognizerSF.create(
-        str(args.models / "face_recognition_sface_2021dec.onnx"), "",
-        cv2.dnn.DNN_BACKEND_OPENCV, cv2.dnn.DNN_TARGET_CPU,
-    )
+    detector, recognizer = load_models(args.models)
     people = list(roster)
     references = []
     for path in roster.values():
