@@ -33,25 +33,40 @@ def parse_role_map(text: str) -> dict[str, str]:
     return mapping
 
 
+def keystone_v3_url(url: str) -> str:
+    """Accepte OS_AUTH_URL tel quel (…/identity) ou déjà complet (…/identity/v3)."""
+    url = url.rstrip("/")
+    return url if url.endswith("/v3") else url + "/v3"
+
+
 @dataclass(frozen=True)
 class Settings:
-    # Keystone de DevStack : même adresse que OS_AUTH_URL dans ~/devstack/openrc
+    # Keystone de DevStack : OS_AUTH_URL de ~/devstack/openrc (« /v3 » est ajouté si absent)
     keystone_url: str = "http://127.0.0.1/identity/v3"
     keystone_project: str = "attendance"
     keystone_project_domain: str = "Default"
     keystone_user_domain: str = "Default"
     keystone_timeout: float = 5.0
     role_map: dict[str, str] = field(default_factory=lambda: parse_role_map(DEFAULT_ROLE_MAP))
+    # JWT (contrat T04) : jeton d'accès 15 min, refresh token 8 h
+    jwt_private_key_file: str = ""  # vide = clé temporaire générée au démarrage (dev seulement)
+    jwt_issuer: str = "attendance-auth-service"
+    access_token_ttl: int = 900
+    refresh_token_ttl: int = 28800
 
 
 @lru_cache
 def get_settings() -> Settings:
     """Lit l'environnement une seule fois, au premier appel."""
     return Settings(
-        keystone_url=os.getenv("KEYSTONE_URL", Settings.keystone_url).rstrip("/"),
+        keystone_url=keystone_v3_url(os.getenv("KEYSTONE_URL", Settings.keystone_url)),
         keystone_project=os.getenv("KEYSTONE_PROJECT", Settings.keystone_project),
         keystone_project_domain=os.getenv("KEYSTONE_PROJECT_DOMAIN", Settings.keystone_project_domain),
         keystone_user_domain=os.getenv("KEYSTONE_USER_DOMAIN", Settings.keystone_user_domain),
         keystone_timeout=float(os.getenv("KEYSTONE_TIMEOUT", Settings.keystone_timeout)),
         role_map=parse_role_map(os.getenv("ROLE_MAP", DEFAULT_ROLE_MAP)),
+        jwt_private_key_file=os.getenv("JWT_PRIVATE_KEY_FILE", Settings.jwt_private_key_file),
+        jwt_issuer=os.getenv("JWT_ISSUER", Settings.jwt_issuer),
+        access_token_ttl=int(os.getenv("ACCESS_TOKEN_TTL", Settings.access_token_ttl)),
+        refresh_token_ttl=int(os.getenv("REFRESH_TOKEN_TTL", Settings.refresh_token_ttl)),
     )
