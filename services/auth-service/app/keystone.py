@@ -54,9 +54,7 @@ def _password_body(username: str, password: str, settings: Settings, scoped: boo
     return body
 
 
-async def _read_email(
-    client: httpx.AsyncClient, settings: Settings, user_id: str, token: str
-) -> str | None:
+async def _read_email(client: httpx.AsyncClient, settings: Settings, user_id: str, token: str) -> str | None:
     """L'e-mail n'est pas dans le jeton : on lit le profil (un utilisateur peut lire le sien)."""
     try:
         url = f"{settings.keystone_url}/users/{user_id}"
