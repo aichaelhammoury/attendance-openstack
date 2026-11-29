@@ -11,14 +11,15 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
 from app.jwt_tokens import KeyPair, get_keys
-from app.keystone import InvalidCredentials, KeystoneUnavailable, NoProjectRole, authenticate
+from app.keystone import Identity, InvalidCredentials, KeystoneUnavailable, NoProjectRole, authenticate
 from app.problems import ProblemError, install_problem_handlers
-from app.refresh_store import InMemoryRefreshStore, get_refresh_store
+from app.refresh_store import InvalidRefreshToken, RefreshStore, RefreshTokenReused, get_refresh_store
 
 SERVICE = "auth-service"
 VERSION = os.getenv("APP_VERSION", "0.1.0")
@@ -56,6 +57,10 @@ class User(BaseModel):
     roles: list[str]
 
 
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=512)
+
+
 class TokenPair(BaseModel):
     access_token: str
     token_type: str = "Bearer"
@@ -79,13 +84,27 @@ def ready() -> dict:
 router = APIRouter(prefix="/api/auth")
 
 
+def token_pair(identity: Identity, access: str, refresh: str | None, settings: Settings) -> TokenPair:
+    """Réponse commune de /login et /refresh (TokenPair du contrat T04)."""
+    user = User(
+        id=identity.id,
+        username=identity.username,
+        name=identity.username,
+        email=identity.email,
+        roles=identity.roles,
+    )
+    return TokenPair(
+        access_token=access, expires_in=settings.access_token_ttl, refresh_token=refresh, user=user
+    )
+
+
 @router.post("/login", response_model=TokenPair, response_model_exclude_none=True)
 async def login(
     body: LoginRequest,
     settings: Annotated[Settings, Depends(get_settings)],
     client: Annotated[httpx.AsyncClient, Depends(get_http_client)],
     keys: Annotated[KeyPair, Depends(get_keys)],
-    store: Annotated[InMemoryRefreshStore, Depends(get_refresh_store)],
+    store: Annotated[RefreshStore, Depends(get_refresh_store)],
 ) -> TokenPair:
     """Vérifie les identifiants auprès de Keystone, puis renvoie un JWT et un refresh token."""
     try:
@@ -101,18 +120,38 @@ async def login(
         raise ProblemError(503, "Keystone indisponible", detail, "keystone-unavailable") from exc
 
     access = keys.issue_access_token(identity, settings.access_token_ttl, settings.jwt_issuer)
-    is_service = identity.roles == ["service"]
-    refresh = None if is_service else store.create(identity.id, settings.refresh_token_ttl)
-    user = User(
-        id=identity.id,
-        username=identity.username,
-        name=identity.username,
-        email=identity.email,
-        roles=identity.roles,
-    )
-    return TokenPair(
-        access_token=access, expires_in=settings.access_token_ttl, refresh_token=refresh, user=user
-    )
+    refresh_token = None
+    if identity.roles != ["service"]:  # pas de refresh token pour les comptes de service
+        # La base est appelée hors de la boucle async pour ne pas bloquer les autres requêtes
+        refresh_token = await run_in_threadpool(store.create, identity, settings.refresh_token_ttl)
+    return token_pair(identity, access, refresh_token, settings)
+
+
+@router.post("/refresh", response_model=TokenPair, response_model_exclude_none=True)
+def refresh(
+    body: RefreshRequest,
+    settings: Annotated[Settings, Depends(get_settings)],
+    keys: Annotated[KeyPair, Depends(get_keys)],
+    store: Annotated[RefreshStore, Depends(get_refresh_store)],
+) -> TokenPair:
+    """Nouveau JWT sans mot de passe. Rotation : l'ancien refresh token est révoqué."""
+    try:
+        identity, new_refresh = store.rotate(body.refresh_token, settings.refresh_token_ttl)
+    except RefreshTokenReused as exc:
+        detail = "Ce jeton a déjà été utilisé : par sécurité, toutes vos sessions ont été fermées."
+        raise ProblemError(401, "Jeton déjà utilisé", detail, "refresh-token-reused") from exc
+    except InvalidRefreshToken as exc:
+        detail = "Jeton de renouvellement invalide ou expiré. Reconnectez-vous."
+        raise ProblemError(401, "Jeton invalide", detail, "invalid-refresh-token") from exc
+    access = keys.issue_access_token(identity, settings.access_token_ttl, settings.jwt_issuer)
+    return token_pair(identity, access, new_refresh, settings)
+
+
+@router.post("/logout", status_code=204)
+def logout(body: RefreshRequest, store: Annotated[RefreshStore, Depends(get_refresh_store)]) -> Response:
+    """Révoque le refresh token. Toujours 204, même si le jeton est inconnu (rien à apprendre)."""
+    store.revoke(body.refresh_token)
+    return Response(status_code=204)
 
 
 @router.get("/.well-known/jwks.json")

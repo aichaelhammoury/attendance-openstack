@@ -53,6 +53,8 @@ class Settings:
     jwt_issuer: str = "attendance-auth-service"
     access_token_ttl: int = 900
     refresh_token_ttl: int = 28800
+    # PostgreSQL (refresh tokens) : vide = stockage en mémoire (tests, CI)
+    database_url: str = ""
 
 
 @lru_cache
@@ -69,4 +71,5 @@ def get_settings() -> Settings:
         jwt_issuer=os.getenv("JWT_ISSUER", Settings.jwt_issuer),
         access_token_ttl=int(os.getenv("ACCESS_TOKEN_TTL", Settings.access_token_ttl)),
         refresh_token_ttl=int(os.getenv("REFRESH_TOKEN_TTL", Settings.refresh_token_ttl)),
+        database_url=os.getenv("DATABASE_URL", Settings.database_url),
     )
