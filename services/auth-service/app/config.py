@@ -55,6 +55,9 @@ class Settings:
     refresh_token_ttl: int = 28800
     # PostgreSQL (refresh tokens) : vide = stockage en mémoire (tests, CI)
     database_url: str = ""
+    # Contrat T04 : 5 tentatives de connexion par minute et par adresse IP, puis 429
+    login_rate_limit: int = 5
+    login_rate_window: float = 60.0
 
 
 @lru_cache
@@ -72,4 +75,6 @@ def get_settings() -> Settings:
         access_token_ttl=int(os.getenv("ACCESS_TOKEN_TTL", Settings.access_token_ttl)),
         refresh_token_ttl=int(os.getenv("REFRESH_TOKEN_TTL", Settings.refresh_token_ttl)),
         database_url=os.getenv("DATABASE_URL", Settings.database_url),
+        login_rate_limit=int(os.getenv("LOGIN_RATE_LIMIT", Settings.login_rate_limit)),
+        login_rate_window=float(os.getenv("LOGIN_RATE_WINDOW", Settings.login_rate_window)),
     )

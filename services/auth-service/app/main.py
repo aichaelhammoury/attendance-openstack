@@ -21,6 +21,7 @@ from app.guard import Credentials, JwtGuard, Principal, StaticKeySource
 from app.jwt_tokens import KeyPair, get_keys
 from app.keystone import Identity, InvalidCredentials, KeystoneUnavailable, NoProjectRole, authenticate
 from app.problems import ProblemError, install_problem_handlers
+from app.rate_limit import RateLimiter, get_login_limiter
 from app.refresh_store import InvalidRefreshToken, RefreshStore, RefreshTokenReused, get_refresh_store
 
 SERVICE = "auth-service"
@@ -117,12 +118,21 @@ def token_pair(identity: Identity, access: str, refresh: str | None, settings: S
 @router.post("/login", response_model=TokenPair, response_model_exclude_none=True)
 async def login(
     body: LoginRequest,
+    request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     client: Annotated[httpx.AsyncClient, Depends(get_http_client)],
     keys: Annotated[KeyPair, Depends(get_keys)],
     store: Annotated[RefreshStore, Depends(get_refresh_store)],
+    limiter: Annotated[RateLimiter, Depends(get_login_limiter)],
 ) -> TokenPair:
     """Vérifie les identifiants auprès de Keystone, puis renvoie un JWT et un refresh token."""
+    # Limite AVANT d'appeler Keystone : un attaquant ne peut pas tester des milliers de mots de passe.
+    client_ip = request.client.host if request.client else "inconnu"
+    retry_after = limiter.hit(client_ip)
+    if retry_after is not None:
+        detail = f"Trop de tentatives de connexion. Réessayez dans {retry_after} s."
+        headers = {"Retry-After": str(retry_after)}
+        raise ProblemError(429, "Trop de tentatives", detail, "too-many-requests", headers)
     try:
         identity = await authenticate(body.username, body.password, settings, client)
     except InvalidCredentials as exc:
