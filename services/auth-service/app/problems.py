@@ -65,4 +65,6 @@ def install_problem_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        return problem_response(request, exc.status_code, str(exc.detail))
+        # Garde les en-têtes (ex. « WWW-Authenticate: Bearer » sur un 401 du middleware)
+        headers = getattr(exc, "headers", None)
+        return problem_response(request, exc.status_code, str(exc.detail), headers=headers)

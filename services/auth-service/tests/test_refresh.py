@@ -62,16 +62,25 @@ def test_ancien_jeton_refuse_apres_rotation(client):
     assert refresh(client, second["refresh_token"]).status_code == 401
 
 
+def logout(client: TestClient, tokens: dict, refresh_token: str) -> httpx.Response:
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}  # le JWT est exigé (contrat T04)
+    return client.post("/api/auth/logout", json={"refresh_token": refresh_token}, headers=headers)
+
+
 def test_logout_puis_refresh_refuse(client):
     tokens = login(client)
-    response = client.post("/api/auth/logout", json={"refresh_token": tokens["refresh_token"]})
-    assert response.status_code == 204
+    assert logout(client, tokens, tokens["refresh_token"]).status_code == 204
     assert refresh(client, tokens["refresh_token"]).status_code == 401
 
 
 def test_logout_jeton_inconnu_204(client):
-    response = client.post("/api/auth/logout", json={"refresh_token": "inconnu"})
-    assert response.status_code == 204
+    assert logout(client, login(client), "inconnu").status_code == 204
+
+
+def test_logout_sans_jwt_401(client):
+    tokens = login(client)
+    response = client.post("/api/auth/logout", json={"refresh_token": tokens["refresh_token"]})
+    assert response.status_code == 401
 
 
 def test_jeton_inconnu_401(client):

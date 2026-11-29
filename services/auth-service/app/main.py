@@ -8,6 +8,7 @@ Sondes de T04/T25 : GET /health/live et GET /health/ready.
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from typing import Annotated
 
 import httpx
@@ -16,6 +17,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
+from app.guard import Credentials, JwtGuard, Principal, StaticKeySource
 from app.jwt_tokens import KeyPair, get_keys
 from app.keystone import Identity, InvalidCredentials, KeystoneUnavailable, NoProjectRole, authenticate
 from app.problems import ProblemError, install_problem_handlers
@@ -78,6 +80,20 @@ def live() -> dict:
 @app.get("/health/ready")
 def ready() -> dict:
     return {"status": "ok", "service": SERVICE, "version": VERSION}
+
+
+# ---------- Middleware : qui appelle ? ----------
+@lru_cache
+def get_guard() -> JwtGuard:
+    """auth-service vérifie ses propres jetons avec sa clé publique (pas d'appel HTTP)."""
+    return JwtGuard(StaticKeySource(get_keys().jwks()), issuer=get_settings().jwt_issuer)
+
+
+def current_user(credentials: Credentials) -> Principal:
+    return get_guard().authenticate(credentials)
+
+
+CurrentUser = Annotated[Principal, Depends(current_user)]
 
 
 # ---------- API /api/auth ----------
@@ -148,10 +164,20 @@ def refresh(
 
 
 @router.post("/logout", status_code=204)
-def logout(body: RefreshRequest, store: Annotated[RefreshStore, Depends(get_refresh_store)]) -> Response:
-    """Révoque le refresh token. Toujours 204, même si le jeton est inconnu (rien à apprendre)."""
+def logout(
+    body: RefreshRequest,
+    _user: CurrentUser,
+    store: Annotated[RefreshStore, Depends(get_refresh_store)],
+) -> Response:
+    """Révoque le refresh token (JWT exigé, contrat T04). Toujours 204 si le jeton est inconnu."""
     store.revoke(body.refresh_token)
     return Response(status_code=204)
+
+
+@router.get("/me", response_model=User, response_model_exclude_none=True)
+def me(user: CurrentUser) -> User:
+    """Profil de l'utilisateur connecté, lu dans son JWT (aucun appel à Keystone)."""
+    return User(id=user.id, username=user.name or user.id, name=user.name, email=user.email, roles=user.roles)
 
 
 @router.get("/.well-known/jwks.json")
