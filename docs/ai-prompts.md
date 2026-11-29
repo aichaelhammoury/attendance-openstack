@@ -193,3 +193,8 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude
 - Prompt : « Fais ma tâche T14 du Sprint 03 : vérifier les topics dans le Kafka du docker-compose, écrire des scripts Python producteur/consommateur pour chaque topic, tester les cas difficiles (photo de 8 Mo, doublon, message invalide) et préparer les manifests Strimzi (1 broker KRaft, un KafkaTopic par topic). »
 - Utilisation : scripts/kafka (produce, consume, run_tests), k8s/kafka (namespace, Kafka, 7 KafkaTopic), docs/t14-kafka.md ; 23 tests OK en local.
+## Sprint 04 — T20 · Docker et CI (E)
+- Date : 2026-11-28 / 2026-11-29
+- Outil : Claude
+- Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
+- Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
