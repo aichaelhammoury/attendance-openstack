@@ -33,6 +33,7 @@ jobs:
           - face-recognition-service
           - attendance-service
           - notification-service
+          - storage-worker
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
