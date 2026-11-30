@@ -13,6 +13,7 @@ def test_valeurs_par_defaut():
         "class-photos",
         2592000,
     )
+    assert s.os_project_name == "admin"  # compte Swift des conteneurs T11
     assert "secret" not in repr(s)
 
 

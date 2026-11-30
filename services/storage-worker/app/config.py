@@ -56,7 +56,9 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         os_auth_url=env["OS_AUTH_URL"],
         os_username=env.get("OS_USERNAME", "svc-storage"),
         os_password=env["OS_PASSWORD"],
-        os_project_name=env.get("OS_PROJECT_NAME", "attendance"),
+        # Les conteneurs class-photos / reference-photos sont dans le compte Swift du projet admin (T11) :
+        # svc-storage y a seulement le rôle swift-service (aucun droit OpenStack, vérifié en T07).
+        os_project_name=env.get("OS_PROJECT_NAME", "admin"),
         os_user_domain_name=env.get("OS_USER_DOMAIN_NAME", "Default"),
         os_project_domain_name=env.get("OS_PROJECT_DOMAIN_NAME", "Default"),
         os_region_name=env.get("OS_REGION_NAME", "RegionOne"),

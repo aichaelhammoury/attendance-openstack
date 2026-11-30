@@ -1,0 +1,63 @@
+# T21 — storage-worker sur le cluster k3s (T16).
+# Prérequis : namespace attendance, Kafka Strimzi (T14a, D), PostgreSQL joignable, Secret storage-worker-secrets
+# (créé à la main, jamais dans Git : voir docs/t21-storage-worker.md).
+#   kubectl apply -f k8s/storage-worker/deployment.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: attendance
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage-worker
+  namespace: attendance
+  labels: {app: storage-worker, part-of: attendance}
+spec:
+  # photo.uploaded a 3 partitions : jusqu'à 3 réplicas utiles (groupe de consommateurs storage-worker).
+  replicas: 1
+  selector:
+    matchLabels: {app: storage-worker}
+  template:
+    metadata:
+      labels: {app: storage-worker, part-of: attendance}
+    spec:
+      automountServiceAccountToken: false   # le worker n'appelle pas l'API Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: storage-worker
+          image: ghcr.io/aichaelhammoury/attendance-storage-worker:latest
+          imagePullPolicy: Always
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: KAFKA_BOOTSTRAP, value: "attendance-kafka-bootstrap.kafka.svc:9092"}
+            - {name: OS_USERNAME, value: "svc-storage"}
+            - {name: OS_PROJECT_NAME, value: "admin"}        # compte Swift des conteneurs T11
+            - {name: SWIFT_CONTAINER, value: "class-photos"}
+          envFrom:
+            - secretRef: {name: storage-worker-secrets}     # OS_AUTH_URL, OS_PASSWORD, DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            # Une photo fait 8 Mo max : le message, la copie vers Swift et l'ETag tiennent en ~50 Mo.
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
