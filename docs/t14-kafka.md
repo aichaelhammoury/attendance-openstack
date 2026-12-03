@@ -90,7 +90,9 @@ Côté producteur : `acks=all` (le broker confirme l'écriture) et `enable.idemp
 ```bash
 # 1. Opérateur Strimzi dans le namespace kafka
 kubectl apply -f k8s/kafka/00-namespace.yaml
-kubectl create -f 'https://strimzi.io/install/latest?namespace=kafka' -n kafka
+# Version figée (1.3.1) plutôt que "latest" : la prochaine version retire Kafka 4.2.x
+curl -sL https://github.com/strimzi/strimzi-kafka-operator/releases/download/1.3.1/strimzi-cluster-operator-1.3.1.yaml \
+  | sed 's/namespace: myproject/namespace: kafka/' | kubectl create -n kafka -f -
 kubectl -n kafka rollout status deployment/strimzi-cluster-operator
 
 # 2. Cluster Kafka puis topics
@@ -115,4 +117,4 @@ Choix des manifests :
 | Volume `local-path` de 5 Gi, `deleteClaim: false` | Storage class fournie par k3s ; les données survivent à la suppression du cluster |
 | Réplication 1 | Un seul broker. À passer à 3 avec 3 brokers (Sprint 08, haute disponibilité) |
 
-**À vérifier au Sprint 04 :** `spec.kafka.version` (4.0.0) doit faire partie des versions supportées par la version de Strimzi installée (liste dans les notes de version de Strimzi). Si `latest` installe une version qui ne supporte pas 4.0.0, ajuster `version`. Les manifests ont été vérifiés hors cluster (YAML valide, noms Kubernetes valides, 7 topics identiques au script testé en local) ; ils n'ont pas encore été appliqués, faute de cluster.
+**Mise à jour Sprint 04 (Strimzi 1.3.1) :** depuis Strimzi 1.0, l'API `kafka.strimzi.io/v1beta2` n'existe plus, et Kafka 4.0.0 n'est plus supporté. Les manifests de Sprint 03 auraient donc été refusés. Ils passent en `kafka.strimzi.io/v1`. Les annotations `strimzi.io/kraft` et `strimzi.io/node-pools` sont retirées (KRaft et node pools sont activés par défaut). La version de Kafka passe à 4.2.2, comme dans `docker-compose.dev.yml`. Strimzi 1.3.1 supporte Kafka 4.2.0 à 4.3.2. Tous les champs utilisés ont été vérifiés contre le schéma v1 des CRD de Strimzi 1.3.1. Les manifests n'ont pas encore été appliqués sur le cluster.
