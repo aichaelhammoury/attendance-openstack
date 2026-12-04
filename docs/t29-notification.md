@@ -87,9 +87,11 @@ KAFKA_BOOTSTRAP=localhost:9092 PYTHONIOENCODING=utf-8 python scripts/e2e_notific
   - Lignes SENT avec l'adresse effacée, `processed_events` rempli.
   - Doublon et message invalide ignorés.
   - SMTP coupé : notification FAILED et la file continue ; relance réussie quand le serveur revient.
+- **Vraie boîte Mailtrap** (sandbox.smtp.mailtrap.io:2525, STARTTLS, identifiants de D dans le `.env`, hors Git) : e-mail « liste prête » envoyé par `SmtpMailer` et le modèle `ATTENDANCE_READY`, **reçu** le 04/12/2026 à 22:09, version HTML et texte. Critère « Email reçu » de la revue du Sprint 06 validé.
+
+![E-mail « Liste de présence prête » reçu dans Mailtrap](captures/t29-mailtrap.png)
 
 ## Reste à faire
 
-- Test avec la vraie boîte Mailtrap : il faut les identifiants de D, à mettre dans le `.env` ou le Secret.
-- Le déploiement sur Kubernetes (Deployment, ConfigMap, Secret, probes) : T25/T30 de E, ou un ajout dans `k8s/apps`.
+- Le déploiement sur Kubernetes (Deployment, ConfigMap, Secret avec les identifiants Mailtrap, probes) pour le flux complet du Sprint 07 : manifests à ajouter dans `k8s/apps`, relus par E.
 - Le vrai producteur de `attendance.generated` est l'attendance-service (T27/T32, B).
