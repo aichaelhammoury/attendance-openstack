@@ -25,13 +25,15 @@ const MODULES: Module[] = [
   { id: '6f1c2b9a-0d4e-4a51-9c3b-1e2f3a4b5c63', code: 'BDD-S5', name: 'Bases de données avancées', teacher_id: 'kid-teacher-0002', academic_year: '2026-2027' },
 ];
 
+const createdSessions: Session[] = [];
+
 function sessionsOf(m: Module): Session[] {
   const rows: [string, string, string, Session['status'], number][] = [
     ['2026-12-01', '08:30', '10:30', 'READY', 2],
     ['2026-12-08', '08:30', '10:30', 'PROCESSING', 1],
     ['2026-12-15', '08:30', '10:30', 'OPEN', 0],
   ];
-  return rows.map(([date, start, end, status, photos], i) => ({
+  const examples = rows.map(([date, start, end, status, photos], i) => ({
     id: `${m.id.slice(0, -2)}${i}${m.id.slice(-1)}`,
     module_id: m.id,
     module_code: m.code,
@@ -45,6 +47,7 @@ function sessionsOf(m: Module): Session[] {
     photo_count: photos,
     created_at: `${date}T07:00:00Z`,
   }));
+  return [...createdSessions.filter((session) => session.module_id === m.id), ...examples];
 }
 
 const accessTokens = new Map<string, { user: User; exp: number }>();
@@ -87,7 +90,8 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   const path = url.pathname.slice(BASE.length);
   const method = (init.method ?? 'GET').toUpperCase();
   const headers = new Headers(init.headers);
-  const body = init.body ? JSON.parse(String(init.body)) : undefined;
+  const multipart = init.body instanceof FormData ? init.body : null;
+  const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
 
   if (method === 'POST' && path === '/auth/login') {
     const account = USERS[body?.username];
@@ -114,6 +118,46 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   if (method === 'GET' && path === '/students/modules') {
     const visible = user.roles.includes('admin') ? MODULES : MODULES.filter((m) => m.teacher_id === user.id);
     return json(200, visible);
+  }
+  const upload = /^\/attendance\/sessions\/([^/]+)\/photos$/.exec(path);
+  if (method === 'POST' && upload) {
+    const owned = MODULES.filter((module) => module.teacher_id === user.id)
+      .flatMap(sessionsOf).find((session) => session.id === upload[1]);
+    if (!owned) return problem(404, 'Séance introuvable', 'Choisissez une de vos séances.', url.pathname);
+    if (owned.status !== 'OPEN' && owned.status !== 'PROCESSING') {
+      return problem(409, 'Séance fermée', 'Cette séance ne reçoit plus de photos.', url.pathname);
+    }
+    const file = multipart?.get('file');
+    if (!(file instanceof File) || !['image/jpeg', 'image/png'].includes(file.type)) {
+      return problem(415, 'Format incorrect', 'Formats acceptés : JPEG et PNG.', url.pathname);
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      return problem(413, 'Photo trop volumineuse', 'La photo dépasse 8 Mio.', url.pathname);
+    }
+    return json(202, { id: rand(), session_id: owned.id, status: 'UPLOADED' });
+  }
+  if (method === 'POST' && path === '/attendance/sessions') {
+    const module = MODULES.find((item) => item.id === body?.module_id && item.teacher_id === user.id);
+    if (!module) return problem(404, 'Module introuvable', 'Choisissez un de vos modules.', url.pathname);
+    if (!body.date || !body.start_time || !body.end_time || body.end_time <= body.start_time) {
+      return problem(422, 'Horaires incorrects', 'Vérifiez les horaires de la séance.', url.pathname);
+    }
+    const session: Session = {
+      id: crypto.randomUUID(),
+      module_id: module.id,
+      module_code: module.code,
+      date: body.date,
+      start_time: body.start_time,
+      end_time: body.end_time,
+      room: body.room,
+      teacher_id: user.id,
+      status: 'OPEN',
+      official_list_version: 1,
+      photo_count: 0,
+      created_at: new Date().toISOString(),
+    };
+    createdSessions.unshift(session);
+    return json(201, session);
   }
   if (method === 'GET' && path === '/attendance/sessions') {
     const moduleId = url.searchParams.get('module_id');

@@ -20,13 +20,14 @@ export function setSessionExpiredHandler(fn: () => void): void {
 
 async function send(path: string, { method = 'GET', body, auth = true }: Options): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const multipart = body instanceof FormData;
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
   const access = tokens.getAccess();
   if (auth && access) headers.Authorization = `Bearer ${access}`;
   return fetch(BASE + path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: multipart ? body : body === undefined ? undefined : JSON.stringify(body),
     credentials: 'same-origin',
   });
 }

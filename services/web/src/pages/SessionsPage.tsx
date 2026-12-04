@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import PhotoUpload from '../components/PhotoUpload';
+import SessionCreate from '../components/SessionCreate';
+import { useAuth } from '../auth/AuthContext';
 import { ApiError } from '../api/client';
 import { listModules, listSessions } from '../api/endpoints';
 import type { Module, Session, SessionStatus } from '../api/types';
@@ -17,6 +20,8 @@ function formatDate(iso: string): string {
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Impossible de charger les données.');
 
 export default function SessionsPage() {
+  const { user } = useAuth();
+  const isTeacher = user?.roles.includes('teacher');
   const [modules, setModules] = useState<Module[] | null>(null);
   const [moduleId, setModuleId] = useState<string>('');
   const [sessions, setSessions] = useState<Session[] | null>(null);
@@ -56,9 +61,10 @@ export default function SessionsPage() {
             <option key={m.id} value={m.id}>{m.code} · {m.name}</option>
           ))}
         </select>
-        <button type="button" disabled title="Disponible au Sprint 05 (upload de photo, T24)">
-          Nouvelle séance
-        </button>
+        {isTeacher && (
+          <SessionCreate key={moduleId} moduleId={moduleId}
+            onCreated={(session) => setSessions((current) => [session, ...(current ?? [])])} />
+        )}
       </div>
 
       <h2>Séances</h2>
@@ -75,6 +81,7 @@ export default function SessionsPage() {
               <span className={`badge badge-${s.status.toLowerCase()}`}>{STATUS_LABEL[s.status]}</span>
               <span className="muted">{s.photo_count} photo{s.photo_count > 1 ? 's' : ''}</span>
             </div>
+            {isTeacher && (s.status === 'OPEN' || s.status === 'PROCESSING') && <PhotoUpload sessionId={s.id} />}
           </li>
         ))}
       </ul>

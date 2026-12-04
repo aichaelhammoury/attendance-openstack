@@ -23,6 +23,10 @@ images:
     newTag: latest
   - name: ghcr.io/aichaelhammoury/attendance-storage-worker
     newTag: latest
+  - name: ghcr.io/aichaelhammoury/attendance-attendance-service
+    newTag: latest
+  - name: ghcr.io/aichaelhammoury/attendance-web
+    newTag: latest
 
 # Secrets Kubernetes générés depuis des fichiers locaux, jamais commités.
 # Kustomize ajoute un suffixe de hachage au nom : changer un secret relance automatiquement les pods.
@@ -38,3 +42,5 @@ secretGenerator:
     envs: [secrets/student-service.env]
   - name: storage-worker-secrets
     envs: [secrets/storage-worker.env]
+  - name: attendance-service-secrets
+    envs: [secrets/attendance-service.env]

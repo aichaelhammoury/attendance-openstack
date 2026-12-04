@@ -26,3 +26,9 @@ export const listModules = () => api<Module[]>('/students/modules');
 /** attendance-service : GET /sessions?module_id= */
 export const listSessions = (moduleId: string) =>
   api<Session[]>(`/attendance/sessions?module_id=${encodeURIComponent(moduleId)}`);
+
+export function uploadPhoto(sessionId: string, file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  return api<{ id: string }>(`/attendance/sessions/${encodeURIComponent(sessionId)}/photos`, { method: 'POST', body });
+}

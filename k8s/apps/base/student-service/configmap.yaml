@@ -13,7 +13,6 @@ data:
   KAFKA_BOOTSTRAP: "attendance-kafka-bootstrap.kafka.svc:9092"
   # Swift : photos de référence (T11). Compte de service svc-storage, projet admin (voir T21)
   SWIFT_CONTAINER: "reference-photos"
-  OS_USERNAME: "svc-storage"
   OS_PROJECT_NAME: "admin"
   OS_USER_DOMAIN_NAME: "Default"
   OS_PROJECT_DOMAIN_NAME: "Default"

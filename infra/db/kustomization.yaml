@@ -12,3 +12,4 @@ configMapGenerator:
       - migrations/V1__schema.sql
       - migrations/V2__refresh_tokens_identite.sql   # T17
       - migrations/V3__role_storage_worker.sql       # T21 : rôle storage_worker
+      - migrations/V4__student_catalog.sql

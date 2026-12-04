@@ -20,3 +20,4 @@ resources:
   - auth-service
   - student-service
   - storage-worker
+  - sprint05.yaml
