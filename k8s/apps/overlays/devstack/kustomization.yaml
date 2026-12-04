@@ -1,0 +1,38 @@
+# T25 — Overlay pour le cluster k3s sur DevStack (T16).
+# Prérequis : remplir secrets/*.env et secrets/jwt-private.pem à partir des *.example (fichiers ignorés par Git).
+#   kubectl apply -k k8s/apps/overlays/devstack
+#   kubectl -n attendance get pods,svc
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: attendance
+
+resources:
+  - ../../base
+
+# Adresses propres à cet environnement (IP de DevStack côté VM k3s).
+patches:
+  - path: keystone-url.yaml
+
+# Images publiées par la CI (T20). Remplacer « latest » par le tag sha d'un commit de main
+# pour un déploiement reproductible (ex. newTag: sha-99ee7a4).
+images:
+  - name: ghcr.io/aichaelhammoury/attendance-auth-service
+    newTag: latest
+  - name: ghcr.io/aichaelhammoury/attendance-student-service
+    newTag: latest
+  - name: ghcr.io/aichaelhammoury/attendance-storage-worker
+    newTag: latest
+
+# Secrets Kubernetes générés depuis des fichiers locaux, jamais commités.
+# Kustomize ajoute un suffixe de hachage au nom : changer un secret relance automatiquement les pods.
+# Rappel : un Secret n'est qu'encodé en base64, pas chiffré (chiffrement traité au Sprint 09).
+secretGenerator:
+  - name: auth-service-secrets
+    envs: [secrets/auth-service.env]
+  - name: auth-service-jwt
+    files: [jwt-private.pem=secrets/jwt-private.pem]
+  - name: student-service-secrets
+    envs: [secrets/student-service.env]
+  - name: storage-worker-secrets
+    envs: [secrets/storage-worker.env]

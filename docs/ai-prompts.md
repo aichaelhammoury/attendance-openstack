@@ -198,3 +198,9 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude
 - Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
 - Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
+
+## Sprint 05 — T25 · Manifests Kubernetes (E)
+- Date : 2026-12-04
+- Outil : Claude Code
+- Prompt : « Je suis E, je veux faire le sprint 5 » (guide des sprints collé). Reformulé : « Fais ma tâche T25 : Deployment, Service et ConfigMap pour auth-service, student-service et storage-worker avec Kustomize ; identifiants dans des Secrets Kubernetes (mot de passe DB, utilisateur Swift, utilisateur de service Keystone) ; probes liveness et readiness sur chaque service. »
+- Utilisation : k8s/apps (base + overlay devstack, secretGenerator depuis des fichiers locaux ignorés par Git), job CI k8s-manifests (kustomize + kubeconform), docs/t25-k8s-manifests.md. Rendu vérifié en local avec kubectl kustomize ; déploiement sur le k3s à faire par E.

@@ -1,0 +1,23 @@
+# Réglages non secrets de student-service (T22, rôle B).
+# Noms alignés sur storage-worker (T21) et auth-service (T17) ; B ajoute ici les variables
+# que son code lit. OS_AUTH_URL est un secret (adresse interne de DevStack), comme pour T21.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: student-service-config
+data:
+  # Validation locale des JWT avec la clé publique d'auth-service (guard.py de T17)
+  AUTH_JWKS_URL: "http://auth-service:8000/api/auth/.well-known/jwks.json"
+  JWT_ISSUER: "attendance-auth-service"
+  # Kafka Strimzi (T14) : la photo de référence déclenche le calcul d'embedding (T18, rôle C)
+  KAFKA_BOOTSTRAP: "attendance-kafka-bootstrap.kafka.svc:9092"
+  # Swift : photos de référence (T11). Compte de service svc-storage, projet admin (voir T21)
+  SWIFT_CONTAINER: "reference-photos"
+  OS_USERNAME: "svc-storage"
+  OS_PROJECT_NAME: "admin"
+  OS_USER_DOMAIN_NAME: "Default"
+  OS_PROJECT_DOMAIN_NAME: "Default"
+  OS_REGION_NAME: "RegionOne"
+  # Taille maximale d'une photo de référence et d'un CSV de liste officielle
+  MAX_UPLOAD_BYTES: "8388608"
+  LOG_LEVEL: "INFO"

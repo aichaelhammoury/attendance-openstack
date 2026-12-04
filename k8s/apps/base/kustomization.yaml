@@ -1,0 +1,21 @@
+# T25 (Sprint 05) — Base Kustomize des services applicatifs : auth, students, storage worker.
+# Aucun secret ici : les Secrets sont générés par l'overlay (k8s/apps/overlays/devstack), à partir
+# de fichiers locaux ignorés par Git. Cette base se construit donc seule (CI : kubectl kustomize).
+#   kubectl kustomize k8s/apps/base            # rendu sans secret (vérification)
+#   kubectl apply -k k8s/apps/overlays/devstack  # déploiement réel sur le k3s de T16
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: attendance
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: attendance
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false   # les sélecteurs restent stables d'une version à l'autre
+
+resources:
+  - namespace.yaml
+  - auth-service
+  - student-service
+  - storage-worker

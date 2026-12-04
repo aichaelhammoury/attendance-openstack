@@ -1,0 +1,20 @@
+# Réglages non secrets du storage-worker (T21, voir services/storage-worker/app/config.py).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: storage-worker-config
+data:
+  KAFKA_BOOTSTRAP: "attendance-kafka-bootstrap.kafka.svc:9092"
+  KAFKA_GROUP: "storage-worker"
+  TOPIC_IN: "photo.uploaded"
+  TOPIC_OUT: "photo.stored"
+  SWIFT_CONTAINER: "class-photos"
+  # Utilisé seulement si la métadonnée retention-days du conteneur est illisible (30 jours)
+  RETENTION_SECONDS: "2592000"
+  OS_USERNAME: "svc-storage"
+  OS_PROJECT_NAME: "admin"         # compte Swift où Terraform a créé les conteneurs (T11)
+  OS_USER_DOMAIN_NAME: "Default"
+  OS_PROJECT_DOMAIN_NAME: "Default"
+  OS_REGION_NAME: "RegionOne"
+  WORKER_ENABLED: "1"
+  LOG_LEVEL: "INFO"

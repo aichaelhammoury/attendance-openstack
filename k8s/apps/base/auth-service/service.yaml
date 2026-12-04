@@ -1,0 +1,12 @@
+# Adresse interne : http://auth-service.attendance.svc:8000
+# (le port 8000 est celui de l'exemple JwksKeySource de services/auth-service/app/guard.py)
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  labels: {app.kubernetes.io/name: auth-service}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: auth-service}
+  ports:
+    - {name: http, port: 8000, targetPort: http}
