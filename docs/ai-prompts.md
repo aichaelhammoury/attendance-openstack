@@ -219,3 +219,10 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Wassima a besoin de mon Kafka Strimzi pour tester son storage-worker (T21) : vérifie que mes manifests k8s/kafka marchent avec la version actuelle de Strimzi. »
 - Utilisation : k8s/kafka/10-kafka.yaml et 20-topics.yaml passés en kafka.strimzi.io/v1, annotations retirées, Kafka 4.2.2 ; installation figée sur Strimzi 1.3.1 dans docs/t14-kafka.md ; 9 ressources validées contre les schémas CRD v1.
 - Prompt (04/12) : « Wassima a réparé le cluster, installe Strimzi, Kafka et les topics, puis rejoue les tests. » Utilisation : installation sur le k3s de T16, 23/23 tests OK depuis un pod, résultats dans docs/t14-kafka.md.
+
+## Sprint 05 — T25 · Manifests Kubernetes (E)
+- Date : 2026-12-04
+- Outil : Claude Code
+- Prompt : « Je suis E, je veux faire le sprint 5 » (guide des sprints collé). Reformulé : « Fais ma tâche T25 : Deployment, Service et ConfigMap pour auth-service, student-service et storage-worker avec Kustomize ; identifiants dans des Secrets Kubernetes (mot de passe DB, utilisateur Swift, utilisateur de service Keystone) ; probes liveness et readiness sur chaque service. »
+- Suite : « Personne n'a la tâche d'installer PostgreSQL sur le cluster : fais-le dans T25. » → StatefulSet pgvector, Job Flyway (migrations T12 sans seed), rôle attendance_app.
+- Utilisation : k8s/apps (base + overlay devstack, postgres, secretGenerator depuis des fichiers locaux ignorés par Git), job CI k8s-manifests (kustomize + kubeconform), docs/t25-k8s-manifests.md. Rendu vérifié en local avec kubectl kustomize ; déploiement sur le k3s à faire par E.
