@@ -89,17 +89,26 @@ echo "== 4 ter. Identité de la machine dans OVN (system-id d'Open vSwitch) =="
 # Constaté le 2026-12-04 : après un redémarrage, OVS s'était donné un nouvel identifiant. OVN ne
 # reconnaissait plus la machine : agents Neutron « XXX », IP flottantes sans réponse (no route to host).
 SYSID=$(sudo ovs-vsctl get open . external_ids:system-id 2>/dev/null | tr -d '"')
-CHASSIS=$(sudo ovn-sbctl --format=csv --no-headings --columns=name,hostname list Chassis 2>/dev/null \
-  | tr -d '"' | awk -F, -v h="$(hostname)" '$2 == h { print $1; exit }')
+# Machines OVN portant le nom de cet hôte. S'il y en a plusieurs (ancienne + nouvelle), la bonne est celle
+# à laquelle sont rattachés les ports des VM et du routeur (Port_Binding).
+CHASSIS=""; BEST=-1; TIE=0
+while IFS=, read -r uuid name host; do
+  [ "$host" = "$(hostname)" ] || continue
+  n=$(sudo ovn-sbctl --bare --columns=_uuid find Port_Binding chassis="$uuid" 2>/dev/null | grep -c .)
+  if [ "$n" -gt "$BEST" ]; then CHASSIS=$name; BEST=$n; TIE=0
+  elif [ "$n" -eq "$BEST" ]; then TIE=1; fi
+done < <(sudo ovn-sbctl --format=csv --no-headings --columns=_uuid,name,hostname list Chassis 2>/dev/null | tr -d '"')
 if [ -z "$CHASSIS" ]; then
   ok "aucune machine OVN enregistrée pour $(hostname) : rien à comparer"
+elif [ "$TIE" = 1 ]; then
+  bad "plusieurs machines OVN pour $(hostname) avec $BEST port(s) chacune : choisir à la main (ovn-sbctl list Chassis)"
 elif [ "$SYSID" = "$CHASSIS" ]; then
-  ok "system-id d'OVS = machine OVN ($CHASSIS)"
+  ok "system-id d'OVS = machine OVN ($CHASSIS, $BEST port(s))"
 else
   sudo ovs-vsctl set open . external_ids:system-id="$CHASSIS"
   echo "$CHASSIS" | sudo tee /etc/openvswitch/system-id.conf >/dev/null   # relu au prochain démarrage
   sudo systemctl restart ovn-controller devstack@q-ovn-agent \
-    && fix "system-id corrigé ($SYSID -> $CHASSIS), ovn-controller et agent OVN redémarrés" \
+    && fix "system-id corrigé ($SYSID -> $CHASSIS, $BEST port(s)), ovn-controller et agent OVN redémarrés" \
     || bad "impossible de redémarrer ovn-controller"
 fi
 
@@ -141,7 +150,11 @@ code=$(curl -s -o /dev/null -w '%{http_code}' "http://$HOST_IP/dashboard/")
 case "$code" in 200|302) ok "Horizon répond ($code)" ;; *) bad "Horizon : code HTTP $code" ;; esac
 
 echo "== 7. Cluster k3s (VM ${K8S_PREFIX}*, T16) =="
-mapfile -t K8S_VMS < <(osc server list --all-projects --name "^${K8S_PREFIX}" -f value -c ID -c Status)
+if ! VMS_OUT=$(osc server list --all-projects --name "^${K8S_PREFIX}" -f value -c ID -c Status); then
+  bad "liste des VM ${K8S_PREFIX}* impossible (Nova ou Keystone ne répond pas)"; K8S_VMS=()
+else
+  mapfile -t K8S_VMS < <(printf '%s\n' "$VMS_OUT" | grep .)
+fi
 if [ "${#K8S_VMS[@]}" = 0 ]; then
   ok "aucune VM ${K8S_PREFIX}* : étape ignorée"
 else
@@ -149,7 +162,9 @@ else
     id=${line%% *}; status=${line##* }
     if [ "$status" = SHUTOFF ]; then osc server start "$id" && fix "VM $id rallumée"; fi
   done
-  if [ -f "$KUBECONFIG_K3S" ] && command -v kubectl >/dev/null; then
+  if [ ! -f "$KUBECONFIG_K3S" ] || ! command -v kubectl >/dev/null; then
+    bad "kubectl ou $KUBECONFIG_K3S absent : état des nœuds k3s non vérifié"
+  else
     want=${#K8S_VMS[@]}; ready=0
     for _ in $(seq 1 30); do   # jusqu'à 5 min : démarrage des VM puis de k3s
       ready=$(KUBECONFIG="$KUBECONFIG_K3S" kubectl get nodes --request-timeout=5s --no-headers 2>/dev/null \
@@ -163,7 +178,9 @@ else
       || { sudo systemctl restart k3s-api-relay && fix "relais k3s-api-relay redémarré"; }
   fi
   if command -v netsh.exe >/dev/null; then
-    WSL_IP=$(hostname -I | awk '{print $1}')
+    # Vraie IP de WSL sur l'interface de sortie (celle que Windows joint), pas HOST_IP : si WSL a changé
+    # d'IP, HOST_IP n'est qu'un alias interne que le portproxy de Windows ne peut pas atteindre.
+    WSL_IP=$(ip -4 -o addr show "$OUT_IF" | awk '{print $4}' | cut -d/ -f1 | head -1)
     target=$(netsh.exe interface portproxy show all 2>/dev/null | tr -d '\r' \
       | awk -v ip="$TAILSCALE_IP" '$1 == ip && $2 == "6443" { print $3 }')
     if [ -z "$target" ]; then ok "pas de portproxy 6443 sur $TAILSCALE_IP : étape ignorée"
