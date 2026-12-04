@@ -168,6 +168,12 @@ Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depui
 - Prompt : « Corrige les écarts entre le schéma T12 et les contrats T04/T09 : identifiants UUID, tables manquantes (session_roster, recognition_jobs, notifications, refresh_tokens, processed_events), statuts des séances et des photos. »
 - Utilisation : infra/db/migrations/V1__schema.sql, docs/t12-database.md ; testé dans une base jetable (18 tables, 15 tests de contraintes).
 
+## T17 – Service d'authentification (Sprint 04)
+- Date : 2026-11-29
+- Outil : Claude
+- Prompt : « Guide-moi étape par étape pour T17 (rôle B) : service d'authentification FastAPI dans services/auth-service (squelette T20), en respectant le contrat T04 et l'interface T19. POST /login vérifie les identifiants auprès de Keystone et traduit les rôles (teacher, attendance-admin, swift-service), JWT RS256 avec clé publique JWKS, refresh tokens dans PostgreSQL avec rotation (migration V2), middleware réutilisable pour les autres services, limite de 5 tentatives par minute, tests unitaires (jeton valide, expiré, mauvais rôle) sans Keystone ni base pour la CI. »
+- Utilisation : services/auth-service/app (config, keystone, jwt_tokens, refresh_store, guard, problems, rate_limit, main), tests/, infra/db/migrations/V2__refresh_tokens_identite.sql, docs/t17-auth-service.md.
+
 ## Sprint 03 — T15 · Image Glance + template Heat (E)
 
 Outil : Claude Code (Claude Opus 5.5), le 26/11/2026.
