@@ -1,4 +1,5 @@
--- T25 : rôle applicatif utilisé par les services (auth, students, storage worker).
+-- T25 : rôle applicatif utilisé par auth et students.
+-- Le storage worker a son propre rôle limité à 4 tables (storage_worker, migration V3 de B).
 -- Callback Flyway exécuté après CHAQUE migrate : rejoue les droits sur les nouvelles tables.
 -- attendance_app lit et écrit les données mais ne peut ni créer ni supprimer de table
 -- (seul le propriétaire « attendance », via Flyway, modifie la structure).

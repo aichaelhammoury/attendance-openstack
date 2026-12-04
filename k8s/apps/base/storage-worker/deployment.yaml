@@ -35,7 +35,7 @@ spec:
             - {name: http, containerPort: 8000}
           envFrom:
             - configMapRef: {name: storage-worker-config}
-            - secretRef: {name: storage-worker-secrets}    # OS_AUTH_URL, OS_PASSWORD, DATABASE_URL
+            - secretRef: {name: storage-worker-secrets}    # OS_AUTH_URL, OS_PASSWORD, DATABASE_URL (rôle storage_worker)
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
           securityContext:

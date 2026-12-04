@@ -1,5 +1,5 @@
 # Crée ou met à jour les tables avec les migrations Flyway de T12 (sans données de test),
-# puis le rôle applicatif attendance_app (callback afterMigrate). Relançable sans risque.
+# (V3 crée le rôle storage_worker), puis le rôle applicatif attendance_app (callback afterMigrate). Relançable sans risque.
 # Un Job ne peut pas être modifié : le supprimer avant de réappliquer si les migrations ont changé
 #   kubectl -n attendance delete job db-migrate --ignore-not-found
 apiVersion: batch/v1
@@ -37,6 +37,9 @@ spec:
             - {name: FLYWAY_CONNECT_RETRIES, value: "30"}   # attend que PostgreSQL soit prêt
             - name: FLYWAY_PLACEHOLDERS_APP_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-secrets, key: APP_PASSWORD}}
+            # Rôle storage_worker (migration V3 de B) : Flyway refuse de démarrer sans cette valeur
+            - name: FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secrets, key: STORAGE_WORKER_PASSWORD}}
             - {name: HOME, value: /tmp}
           volumeMounts:
             - {name: migrations, mountPath: /flyway/migrations, readOnly: true}

@@ -50,15 +50,15 @@ Pod Security « restricted », qui refuse tout pod qui ne respecte pas ces règl
 | Ressource | StatefulSet à 1 réplica, volume `local-path` de 5 Go (le pod reste lié à son nœud, T16) |
 | Adresse | `postgres.attendance.svc:5432`, base `attendance` |
 | Tables | Job `db-migrate` : Flyway 11.3.0 applique `infra/db/migrations` de T12 (**jamais** `seed/`) |
-| Comptes | `attendance` = propriétaire, utilisé seulement par Flyway ; `attendance_app` = services (lecture/écriture des données, aucune modification de structure) |
+| Comptes | `attendance` = propriétaire, utilisé seulement par Flyway ; `attendance_app` = auth et students (lecture/écriture des données, aucune modification de structure) ; `storage_worker` = storage worker, 4 tables seulement (migration V3 de B) |
 | Sondes | `pg_isready` (startup jusqu'à 150 s pour le premier `initdb`, liveness, readiness) |
 | Ressources | 100m / 256Mi demandés, 1 CPU / 512Mi max |
 
 - `infra/db/kustomization.yaml` publie les migrations de B dans une ConfigMap. **Toute nouvelle
-  migration** (ex. `V2__refresh_tokens_identite.sql` de T17) doit y être ajoutée ; la CI le vérifie.
+  migration** doit y être ajoutée (V1, V2 de T17 et V3 de T21 y sont) ; la CI le vérifie.
 - Le callback Flyway `afterMigrate__app_role.sql` crée `attendance_app` et lui redonne les droits
   après chaque migration (nouvelles tables comprises).
-- Des rôles séparés par service (ex. seul `faces` lit les embeddings) sont prévus en **T43**.
+- Des rôles séparés par service : `storage_worker` existe déjà (V3) ; les autres sont prévus en **T43**.
 - Un Job est immuable : pour relancer les migrations,
   `kubectl -n attendance delete job db-migrate --ignore-not-found` puis `kubectl apply -k …`.
 
@@ -72,8 +72,8 @@ openssl genrsa -out jwt-private.pem 2048
 chmod 600 *.env jwt-private.pem
 ```
 
-- Dans `postgres.env`, choisir deux mots de passe (`openssl rand -hex 24`, lettres et chiffres seulement),
-  puis recopier `APP_PASSWORD` dans le `DATABASE_URL` des trois autres fichiers.
+- Dans `postgres.env`, choisir trois mots de passe (`openssl rand -hex 24`, lettres et chiffres seulement),
+  puis recopier `APP_PASSWORD` dans le `DATABASE_URL` d'auth et de students, et `STORAGE_WORKER_PASSWORD` dans celui du storage worker.
 
 - Le dossier `secrets/` a son propre `.gitignore` (tout est ignoré sauf les `*.example`), et la CI
   échoue si un vrai fichier de secret y est versionné.
@@ -116,7 +116,6 @@ Si les paquets GHCR sont privés, créer un Secret `ghcr-pull` (jeton `read:pack
 - **T21 (PR #35)** : cette PR ajoute aussi `k8s/storage-worker/deployment.yaml`. T25 le remplace
   (même Deployment, découpé en ConfigMap + Secret). Supprimer ce fichier lors de la fusion de T21, et le
   Secret créé à la main `storage-worker-secrets` n'est plus utilisé.
-- **T17 (PR #33)** : l'image d'auth-service ne contient le vrai service qu'après la fusion de T17.
 - **T22 (B)** : les variables de `student-service-config` sont une proposition alignée sur T17/T21 ;
   B les ajuste selon son code.
 - **T12 (B)** : les migrations sont reprises telles quelles ; B a été informé·e que la base est
