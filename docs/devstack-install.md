@@ -88,6 +88,11 @@ DevStack supporte mal les redémarrages. Constaté le 2026-11-24 (WSL redémarr�
   cette IP (`HOST_IP` non fixé) ;
 - ❌ `br-ex` (pont des IP flottantes) est **DOWN et sans adresse** : plus de route vers 172.24.4.0/24 ;
 - ❌ la règle **NAT** des IP flottantes vers Internet n'existe pas (constaté le 2026-11-25) : les VM ne peuvent pas joindre Internet.
+- ❌ Open vSwitch s'est donné un **nouvel identifiant** (`system-id`), différent de la machine enregistrée dans OVN
+  (constaté le 2026-12-04) : agents Neutron `XXX`, IP flottantes sans réponse (`no route to host`), cluster k3s
+  injoignable alors que Nova affiche les VM `ACTIVE`. Correction : remettre l'ancien identifiant (celui de la
+  machine OVN qui porte les ports) et l'écrire dans `/etc/openvswitch/system-id.conf` ;
+- ❌ les VM du cluster k3s (`k8s-*`) restent `SHUTOFF` après un arrêt de WSL.
 
 **Procédure** : ouvrir la distribution avec `wsl -d Ubuntu-24.04` (et laisser le terminal ouvert : WSL s'arrête quand plus rien ne tourne), puis :
 ```bash
@@ -98,8 +103,11 @@ Le script (relançable sans risque) :
 2. si WSL a changé d'IP, remet l'ancienne (`HOST_IP` de `/opt/stack/devstack/.stackenv`) en alias et redémarre les services ;
 3. remonte le disque Swift s'il ne l'est pas ;
 4. réactive `br-ex` avec la passerelle `172.24.4.1/24`, puis ajoute le NAT `172.24.4.0/24` vers l'interface de sortie de WSL (+ `ip_forward`, règles FORWARD) ;
+4 ter. compare le `system-id` d'OVS à la machine OVN (celle qui porte les ports) et le corrige si besoin ;
 5. relance les services `devstack@` en échec ;
-6. vérifie Keystone, Nova, Neutron, Swift, Heat et Horizon (code de sortie 0 = tout fonctionne).
+6. vérifie Keystone, Nova, Neutron (attend jusqu'à 2 min les agents), Swift, Heat et Horizon ;
+7. rallume les VM `k8s-*` arrêtées, attend les nœuds k3s `Ready`, vérifie le relais `k3s-api-relay` et le
+   portproxy Windows vers la vraie IP de WSL (code de sortie 0 = tout fonctionne).
 
 | Test de la procédure | Date | Résultat |
 |---|---|---|
