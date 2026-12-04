@@ -47,6 +47,23 @@ export interface Session {
   created_at: string;
 }
 
+export type PhotoStatus = 'UPLOADED' | 'STORED' | 'RECOGNIZED' | 'FAILED';
+
+/** attendance-service : ClassPhoto */
+export interface ClassPhoto {
+  id: string;
+  session_id: string;
+  status: PhotoStatus;
+  swift_container?: string | null;
+  object_name?: string | null;
+  size_bytes: number;
+  checksum?: string | null;
+  delete_at?: string | null;
+  faces_detected?: number | null;
+  uploaded_by: string;
+  uploaded_at: string;
+}
+
 /** Erreur RFC 7807 renvoyée par tous les services */
 export interface Problem {
   type: string;

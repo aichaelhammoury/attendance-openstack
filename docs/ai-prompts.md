@@ -220,6 +220,11 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Utilisation : k8s/kafka/10-kafka.yaml et 20-topics.yaml passés en kafka.strimzi.io/v1, annotations retirées, Kafka 4.2.2 ; installation figée sur Strimzi 1.3.1 dans docs/t14-kafka.md ; 9 ressources validées contre les schémas CRD v1.
 - Prompt (04/12) : « Wassima a réparé le cluster, installe Strimzi, Kafka et les topics, puis rejoue les tests. » Utilisation : installation sur le k3s de T16, 23/23 tests OK depuis un pod, résultats dans docs/t14-kafka.md.
 
+## Sprint 05 — T24 · Upload de photo (D)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « On passe au Sprint 05 : fais ma tâche T24. Page d'upload (fichier ou appareil photo du téléphone avec <input capture>), API d'upload qui vérifie le token, le type et la taille puis publie photo.uploaded avec l'ID de séance, et affichage de l'état à l'enseignant. »
+- Utilisation : services/attendance-service (POST/GET /sessions/{id}/photos, guard.py de T17, transaction class_photos + Kafka, Idempotency-Key, 28 tests + scripts/e2e_upload.py), services/web (UploadPage, compression, API simulée, 8 tests), docs/t24-upload.md.
 ## Sprint 05 — T25 · Manifests Kubernetes (E)
 - Date : 2026-12-04
 - Outil : Claude Code
