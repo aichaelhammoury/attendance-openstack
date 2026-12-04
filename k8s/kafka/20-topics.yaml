@@ -1,7 +1,7 @@
 # T14 (Sprint 03) : les 7 topics de T09 (docs/kafka-topics.md), créés par le Topic Operator de Strimzi.
 # Les ressources Kubernetes sont nommées avec des tirets (photo-uploaded) ;
 # le vrai nom du topic Kafka, avec des points, est dans spec.topicName.
-apiVersion: kafka.strimzi.io/v1beta2
+apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata:
   name: photo-uploaded
@@ -16,7 +16,7 @@ spec:
     max.message.bytes: 10485760   # l'image est dans le message (8 Mo max)
     retention.ms: 3600000         # 1 h : donnée biométrique, ne doit pas rester dans Kafka
 ---
-apiVersion: kafka.strimzi.io/v1beta2
+apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata:
   name: photo-stored
@@ -30,7 +30,7 @@ spec:
   config:
     retention.ms: 604800000       # 7 jours
 ---
-apiVersion: kafka.strimzi.io/v1beta2
+apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata:
   name: faces-recognized
@@ -44,7 +44,7 @@ spec:
   config:
     retention.ms: 604800000
 ---
-apiVersion: kafka.strimzi.io/v1beta2
+apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata:
   name: attendance-generated
@@ -58,7 +58,7 @@ spec:
   config:
     retention.ms: 604800000
 ---
-apiVersion: kafka.strimzi.io/v1beta2
+apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata:
   name: notification-send
@@ -72,7 +72,7 @@ spec:
   config:
     retention.ms: 604800000
 ---
-apiVersion: kafka.strimzi.io/v1beta2
+apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata:
   name: reference-photo-uploaded
@@ -86,7 +86,7 @@ spec:
   config:
     retention.ms: 604800000
 ---
-apiVersion: kafka.strimzi.io/v1beta2
+apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic
 metadata:
   name: biometrics-erased
