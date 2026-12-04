@@ -1,0 +1,9 @@
+# Namespace des services applicatifs (Kafka reste dans le namespace « kafka », T14).
+# Pod Security Admission « restricted » : refuse tout pod root, privilégié ou sans seccomp.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: attendance
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

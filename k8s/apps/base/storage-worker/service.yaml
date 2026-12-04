@@ -1,0 +1,12 @@
+# Le worker n'a pas d'API métier : ce Service expose seulement les sondes /health
+# (diagnostic avec kubectl port-forward, et supervision Prometheus plus tard).
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage-worker
+  labels: {app.kubernetes.io/name: storage-worker}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: storage-worker}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

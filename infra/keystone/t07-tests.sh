@@ -56,10 +56,11 @@ check () {     # check <OK|REFUS attendu> <utilisateur> <commande...>
 cleanup () {
   openstack --os-cloud "$ADMIN_CLOUD" network delete \
     t07-test-member t07-test-member-e t07-test-cicd t07-test-reader-b t07-test-reader-c >/dev/null 2>&1 || true
+  openstack --os-cloud "$ADMIN_CLOUD" project delete t07-test-admin >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-HUMANS="user-a user-b user-c user-d user-e teacher-demo"
+HUMANS="user-a user-b user-c user-d user-e teacher-demo admin-demo"
 SERVICES="svc-storage svc-recognition svc-cicd"
 
 echo "== 1. Un jeton par utilisateur =="
@@ -81,6 +82,9 @@ check OK    user-c          server list                        # reader : peut l
 check REFUS user-b          network create t07-test-reader-b   # reader : ne peut pas créer
 check REFUS user-c          network create t07-test-reader-c   # reader : ne peut pas créer
 check REFUS teacher-demo    server list                        # teacher : aucun droit OpenStack
+check REFUS admin-demo      server list                        # attendance-admin : aucun droit OpenStack
+# « project list » ne convient pas : refusé, le client affiche à la place les projets de l'utilisateur.
+check REFUS admin-demo      project create t07-test-admin      # pas d'administration du cloud
 check REFUS svc-storage     server list                        # service : aucun droit Nova
 check REFUS svc-recognition server list                        # service : aucun droit Nova
 

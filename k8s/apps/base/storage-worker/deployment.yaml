@@ -1,0 +1,67 @@
+# storage-worker (T21) : photo.uploaded -> Swift class-photos (X-Delete-After) -> class_photos -> photo.stored.
+# Reprend k8s/storage-worker/deployment.yaml de la PR T21 en le découpant en ConfigMap + Secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage-worker
+  labels: {app.kubernetes.io/name: storage-worker, app.kubernetes.io/component: worker}
+spec:
+  # photo.uploaded a 3 partitions : au plus 3 réplicas utiles dans le groupe de consommateurs.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app.kubernetes.io/name: storage-worker}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: storage-worker, app.kubernetes.io/component: worker}
+    spec:
+      automountServiceAccountToken: false
+      # Laisse le temps au worker de finir la photo en cours et de valider l'offset Kafka (join 15 s).
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: storage-worker
+          image: ghcr.io/aichaelhammoury/attendance-storage-worker:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: storage-worker-config}
+            - secretRef: {name: storage-worker-secrets}    # OS_AUTH_URL, OS_PASSWORD, DATABASE_URL (rôle storage_worker)
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            # Une photo fait 8 Mo max : message + copie vers Swift + ETag tiennent en ~50 Mo.
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          startupProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 5
+            failureThreshold: 12
+          # 503 si le thread de consommation Kafka est mort -> redémarrage du pod
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # 503 tant que la boucle Kafka ne tourne pas
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
