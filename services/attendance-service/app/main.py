@@ -1,28 +1,153 @@
-"""attendance-service : squelette minimal (T20, Sprint 04).
+"""attendance-service : upload des photos de classe (T24, Sprint 05).
 
-Chaque service expose les sondes de T04/T25 :
-  GET /health/live   le processus tourne
-  GET /health/ready  le service peut recevoir du trafic (dépendances prêtes)
-Le responsable du service remplace ensuite ce squelette par le vrai code
-(contrat : docs/T04-microservices/openapi/attendance-service.yaml).
+Contrat : docs/T04-microservices/openapi/attendance-service.yaml
+  GET  /health/live, /health/ready
+  POST /api/attendance/sessions/{session_id}/photos   (teacher de la séance) → 202 + photo.uploaded
+  GET  /api/attendance/sessions/{session_id}/photos   (teacher de la séance ou admin)
+Les autres routes (séances, présences, export) arrivent avec T27, T32 et T34.
 """
 
 import os
+import uuid
+from typing import Annotated, Any
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, File, Header, UploadFile
+from fastapi.responses import JSONResponse
+
+from app.config import get_settings
+from app.events import KafkaPublisher, Publisher, PublishError, photo_uploaded_headers
+from app.guard import Credentials, JwksKeySource, JwtGuard, Principal
+from app.photos import read_photo
+from app.problems import ProblemError, install_problem_handlers
+from app.repository import PhotoLimitReached, PostgresRepository, Repository, SessionNotFound
 
 SERVICE = "attendance-service"
 VERSION = os.getenv("APP_VERSION", "0.1.0")
+PREFIX = "/api/attendance"
+# Espace de noms des photo_id dérivés de l'Idempotency-Key (même clé = même photo)
+IDEMPOTENCY_NS = uuid.UUID("6f1c3a52-2b8e-4d1e-9a3b-24a7e1f0c901")
+CLOSED_STATUSES = {"READY", "FAILED"}
 
 app = FastAPI(title=SERVICE, version=VERSION)
+install_problem_handlers(app)
 
 
+# --- Dépendances (remplacées par des faux dans les tests) ----------------------------------
+class _Lazy:
+    """Crée les clients au premier appel : le service démarre même si Kafka ou la base sont absents."""
+
+    guard: JwtGuard | None = None
+    repo: Repository | None = None
+    publisher: Publisher | None = None
+
+
+def get_guard() -> JwtGuard:
+    if _Lazy.guard is None:
+        s = get_settings()
+        _Lazy.guard = JwtGuard(JwksKeySource(s.jwks_url), issuer=s.jwt_issuer)
+    return _Lazy.guard
+
+
+def get_repo() -> Repository:
+    if _Lazy.repo is None:
+        _Lazy.repo = PostgresRepository(get_settings().database_url)
+    return _Lazy.repo
+
+
+def get_publisher() -> Publisher:
+    if _Lazy.publisher is None:
+        s = get_settings()
+        _Lazy.publisher = KafkaPublisher(s.kafka_bootstrap, s.kafka_timeout_s)
+    return _Lazy.publisher
+
+
+def current_user(credentials: Credentials, guard: Annotated[JwtGuard, Depends(get_guard)]) -> Principal:
+    """JWT RS256 d'auth-service vérifié localement (guard.py de T17) : 401 si absent, invalide ou expiré."""
+    return guard.authenticate(credentials)
+
+
+User = Annotated[Principal, Depends(current_user)]
+Repo = Annotated[Repository, Depends(get_repo)]
+Pub = Annotated[Publisher, Depends(get_publisher)]
+
+
+def _session_for(repo: Repository, session_id: uuid.UUID, user: Principal, allow_admin: bool):
+    session = repo.get_session(str(session_id))
+    if session is None:
+        raise ProblemError(404, "Séance introuvable", slug="not-found")
+    if session.teacher_id == user.id and user.has_any("teacher"):
+        return session
+    if allow_admin and user.has_any("admin"):
+        return session
+    raise ProblemError(403, "Accès refusé", "Cette séance n'appartient pas à cet enseignant.", "forbidden")
+
+
+# --- Routes ---------------------------------------------------------------------------------
 @app.get("/health/live")
 def live() -> dict:
     return {"status": "ok", "service": SERVICE}
 
 
 @app.get("/health/ready")
-def ready() -> dict:
-    # À compléter par le responsable : vérifier PostgreSQL, Kafka, Swift…
-    return {"status": "ok", "service": SERVICE, "version": VERSION}
+def ready(repo: Repo, publisher: Pub) -> JSONResponse:
+    checks = {
+        "postgres": repo.is_ready(),
+        "kafka": getattr(publisher, "is_ready", lambda: True)(),
+    }
+    ok = all(checks.values())
+    body = {"status": "ok" if ok else "unavailable", "service": SERVICE, "version": VERSION, "checks": checks}
+    return JSONResponse(body, status_code=200 if ok else 503)
+
+
+@app.get(PREFIX + "/sessions/{session_id}/photos")
+def list_photos(session_id: uuid.UUID, user: User, repo: Repo) -> list[dict[str, Any]]:
+    _session_for(repo, session_id, user, allow_admin=True)
+    return repo.list_photos(str(session_id))
+
+
+@app.post(PREFIX + "/sessions/{session_id}/photos", status_code=202)
+async def upload_photo(
+    session_id: uuid.UUID,
+    user: User,
+    repo: Repo,
+    publisher: Pub,
+    file: Annotated[UploadFile, File(description="JPEG ou PNG, 8 Mo maximum")],
+    idempotency_key: Annotated[uuid.UUID | None, Header(alias="Idempotency-Key")] = None,
+) -> dict[str, Any]:
+    settings = get_settings()
+    session = _session_for(repo, session_id, user, allow_admin=False)
+    if session.status in CLOSED_STATUSES:
+        raise ProblemError(409, "Séance terminée", "La liste de cette séance est déjà produite.", "conflict")
+
+    photo = await read_photo(file, settings.max_photo_bytes)
+
+    sid = str(session_id)
+    if idempotency_key:
+        photo_id = str(uuid.uuid5(IDEMPOTENCY_NS, f"{sid}|{user.id}|{idempotency_key}"))
+    else:
+        photo_id = str(uuid.uuid4())
+    headers = photo_uploaded_headers(photo, sid, photo_id, user.id)
+
+    try:
+        saved, _created = repo.create_photo(
+            sid,
+            photo_id,
+            photo,
+            user.id,
+            settings.max_photos_per_session,
+            publish=lambda: publisher.publish_photo(sid, photo.data, headers),
+        )
+    except SessionNotFound as exc:
+        raise ProblemError(404, "Séance introuvable", slug="not-found") from exc
+    except PhotoLimitReached as exc:
+        raise ProblemError(
+            409,
+            "Limite de photos atteinte",
+            f"{settings.max_photos_per_session} photos maximum par séance.",
+            "photo-limit",
+        ) from exc
+    except PublishError as exc:
+        raise ProblemError(
+            503, "Service indisponible", "La photo n'a pas pu être transmise, réessayez.", "unavailable"
+        ) from exc
+    return saved

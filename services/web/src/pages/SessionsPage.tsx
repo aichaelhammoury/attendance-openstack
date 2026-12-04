@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { listModules, listSessions } from '../api/endpoints';
 import type { Module, Session, SessionStatus } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
 
 const STATUS_LABEL: Record<SessionStatus, string> = {
   OPEN: 'Ouverte',
@@ -17,6 +19,8 @@ function formatDate(iso: string): string {
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Impossible de charger les données.');
 
 export default function SessionsPage() {
+  const { user } = useAuth();
+  const isTeacher = user?.roles.includes('teacher') ?? false;
   const [modules, setModules] = useState<Module[] | null>(null);
   const [moduleId, setModuleId] = useState<string>('');
   const [sessions, setSessions] = useState<Session[] | null>(null);
@@ -74,6 +78,9 @@ export default function SessionsPage() {
             <div className="session-meta">
               <span className={`badge badge-${s.status.toLowerCase()}`}>{STATUS_LABEL[s.status]}</span>
               <span className="muted">{s.photo_count} photo{s.photo_count > 1 ? 's' : ''}</span>
+              {isTeacher && (s.status === 'OPEN' || s.status === 'PROCESSING') && (
+                <Link className="button small" to={`/sessions/${s.id}/upload`}>Envoyer une photo</Link>
+              )}
             </div>
           </li>
         ))}
