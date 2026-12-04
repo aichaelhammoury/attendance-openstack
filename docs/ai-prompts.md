@@ -198,3 +198,12 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude
 - Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
 - Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
+
+## T06 – Redémarrage : identité OVN et cluster k3s
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Après un redémarrage, le port 6443 ne répond plus (no route to host) et les agents Neutron
+  sont XXX : diagnostique, corrige, puis ajoute la vérification à restart-devstack.sh avec le
+  redémarrage automatique des VM du cluster. »
+- Utilisation : diagnostic OVN (system-id d'OVS différent de la machine enregistrée), correction, sections
+  4 ter et 7 de infra/devstack/restart-devstack.sh.
