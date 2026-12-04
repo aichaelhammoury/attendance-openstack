@@ -78,39 +78,36 @@ Swift du projet `admin`, et leurs ACL (`swift-service`) ne valent que là : d'o�
 
 ## Déploiement sur le cluster k3s (T16)
 
-Prérequis : Kafka Strimzi (T14a, D) et PostgreSQL joignables depuis le cluster.
+Les manifests sont dans `k8s/apps/base/storage-worker/` (T25, PR #39 de E : ConfigMap + Deployment + Service,
+Kustomize). Ils reprennent les protections prévues ici : non-root, système de fichiers en lecture seule,
+aucun privilège, pas de jeton de l'API Kubernetes, limites CPU / mémoire, sondes `/health/live` (thread Kafka
+vivant) et `/health/ready` (boucle Kafka active).
 
 ```bash
 export KUBECONFIG=~/.kube/attendance-k3s.yaml
-kubectl apply -f k8s/storage-worker/deployment.yaml          # namespace attendance + Deployment
-# Secret créé à la main, jamais dans Git (saisie masquée) :
-read -rsp "Mot de passe svc-storage : " SVC; echo
-read -rsp "DATABASE_URL : " DBURL; echo
-kubectl -n attendance create secret generic storage-worker-secrets \
-  --from-literal=OS_AUTH_URL=http://172.20.208.98/identity \
-  --from-literal=OS_PASSWORD="$SVC" --from-literal=DATABASE_URL="$DBURL"
-unset SVC DBURL
+# Secrets hors Git : copier k8s/apps/overlays/devstack/secrets/storage-worker.env.example en storage-worker.env
+kubectl apply -k k8s/apps/overlays/devstack
 kubectl -n attendance rollout status deploy/storage-worker
 kubectl -n attendance logs deploy/storage-worker
 ```
 
-Le pod tourne en non-root, sans privilège, avec un système de fichiers en lecture seule, sans jeton de
-l'API Kubernetes, et avec des limites CPU / mémoire. Les sondes `/health/live` (thread Kafka vivant) et
-`/health/ready` (boucle Kafka active) permettent à Kubernetes de le redémarrer.
+### Rôle PostgreSQL du worker
 
-### Rôle PostgreSQL du worker (à ajouter par B dans les migrations, T04 : un rôle par service)
+Migration `infra/db/migrations/V3__role_storage_worker.sql` (B, PR #38) : rôle `storage_worker`
+(T04 : un rôle par service), mot de passe fourni par Flyway hors Git.
 
-```sql
-CREATE ROLE storage_worker LOGIN PASSWORD '…';           -- mot de passe hors Git
-GRANT USAGE ON SCHEMA attendance TO storage_worker;
-GRANT SELECT ON attendance.sessions, attendance.session_roster TO storage_worker;
-GRANT SELECT, INSERT, UPDATE ON attendance.class_photos TO storage_worker;
-GRANT SELECT, INSERT ON attendance.processed_events TO storage_worker;
-```
+| Table (schéma `attendance`) | Droits |
+|---|---|
+| `sessions`, `session_roster` | `SELECT` |
+| `class_photos` | `SELECT, INSERT, UPDATE` |
+| `processed_events` | `SELECT, INSERT` |
+
+Le worker se connecte donc avec `DATABASE_URL=host=postgres dbname=attendance user=storage_worker password=…`,
+et non avec un rôle commun qui aurait accès aux autres tables (dont `faces.embeddings`).
 
 ## Limites et suites
 
-- **Test de bout en bout sur le cluster** : à faire quand Kafka (T14a) et PostgreSQL seront sur le cluster.
+- **Test de bout en bout sur le cluster** : Kafka (T14a) est prêt ; à faire une fois PostgreSQL déployé (PR #39) et la V3 publiée dans `infra/db/kustomization.yaml`.
 - **Moindre privilège Swift** : avec l'ACL de T11, `swift-service` lit et écrit. `svc-storage` peut donc aussi
   relire les photos. Amélioration : rôles séparés (`swift-writer` pour le worker, `swift-reader` pour C).
 - **Projet `admin`** : les conteneurs de T11 sont dans le compte Swift du projet `admin`. Les migrer vers
