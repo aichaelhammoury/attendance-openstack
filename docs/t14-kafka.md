@@ -129,3 +129,25 @@ Choix des manifests :
   - Broker : `message.max.bytes=10485760` et `auto.create.topics.enable=false`.
 - **Tests :** `run_tests.py` a été lancé depuis un pod `python:3.12-slim` du namespace `kafka`, avec `KAFKA_BOOTSTRAP=attendance-kafka-bootstrap.kafka.svc:9092`. Résultat : **23 OK, 0 échec sur 23 tests**, dont la photo de 8 Mo acceptée, la photo de 11 Mo refusée, les doublons et les messages invalides. Le pod de test a été supprimé ensuite.
 - **Mémoire mesurée :** environ 430 Mi pour le broker, 310 Mi pour l'entity operator et 260 Mi pour l'opérateur Strimzi. Chaque nœud reste sous 30 % de ses 4 Go.
+
+## 5. Séance de test T28 : photo.stored → reconnaissance → faces.recognized (Sprint 05)
+
+Outil pour tester le service de reconnaissance de C seul, avec une photo déjà dans Swift : `scripts/kafka/t28_session.py`. Il joue le storage-worker en amont (publie `photo.stored`) et le service de présences en aval (lit `faces.recognized`). Les deux messages sont validés contre les schémas T09. Le consommateur utilise un groupe jetable et ne commite jamais : il ne déplace pas l'offset de T27.
+
+```bash
+# candidats.txt : les UUID des étudiants inscrits de la séance (seed LN03), un par ligne
+python scripts/kafka/t28_session.py run --session-id <session_id LN03>     --object-name LN03/IMG_9560.png --content-type image/png --candidates candidats.txt
+```
+
+La commande publie le message, attend la réponse (2 min maximum), puis affiche le statut, les étudiants reconnus avec leur score, les visages inconnus et le JSON complet. Elle renvoie le code 0 si le statut est `COMPLETED`. On peut aussi faire `wait` puis `publish` dans deux terminaux.
+
+**Où joindre Kafka :**
+
+| Où tourne le service de C | `KAFKA_BOOTSTRAP` du service | Où lancer l'outil |
+| --- | --- | --- |
+| Sur son PC (développement) | `localhost:9092` (docker-compose, mêmes topics que le cluster) | Sur le même PC |
+| Dans le cluster (namespace `attendance`) | `attendance-kafka-bootstrap.kafka.svc:9092` | Depuis un pod du cluster : D le lance dans le namespace `kafka` (procédure du §4, étape 3) |
+
+Kafka n'a qu'un listener interne (choix T14) : il n'est pas joignable depuis un PC hors du cluster, même avec Tailscale. Pour le test commun sur le cluster, le service de reconnaissance doit donc tourner dans un pod.
+
+**Vérifié le 04/12/2026** sur le Kafka du docker-compose, avec un faux service de reconnaissance qui répondait à la place de C. Résultat : `photo.stored` publié et conforme, `faces.recognized` reçu et conforme, scores affichés, code de sortie 0.
