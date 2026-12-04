@@ -204,3 +204,4 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude
 - Prompt : « Wassima a besoin de mon Kafka Strimzi pour tester son storage-worker (T21) : vérifie que mes manifests k8s/kafka marchent avec la version actuelle de Strimzi. »
 - Utilisation : k8s/kafka/10-kafka.yaml et 20-topics.yaml passés en kafka.strimzi.io/v1, annotations retirées, Kafka 4.2.2 ; installation figée sur Strimzi 1.3.1 dans docs/t14-kafka.md ; 9 ressources validées contre les schémas CRD v1.
+- Prompt (04/12) : « Wassima a réparé le cluster, installe Strimzi, Kafka et les topics, puis rejoue les tests. » Utilisation : installation sur le k3s de T16, 23/23 tests OK depuis un pod, résultats dans docs/t14-kafka.md.
