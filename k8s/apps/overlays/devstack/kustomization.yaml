@@ -28,6 +28,8 @@ images:
 # Kustomize ajoute un suffixe de hachage au nom : changer un secret relance automatiquement les pods.
 # Rappel : un Secret n'est qu'encodé en base64, pas chiffré (chiffrement traité au Sprint 09).
 secretGenerator:
+  - name: postgres-secrets
+    envs: [secrets/postgres.env]
   - name: auth-service-secrets
     envs: [secrets/auth-service.env]
   - name: auth-service-jwt

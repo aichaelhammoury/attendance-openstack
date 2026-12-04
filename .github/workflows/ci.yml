@@ -199,6 +199,13 @@ jobs:
         run: |
           leaked=$(git ls-files k8s/apps/overlays/devstack/secrets | grep -v -e '\.example$' -e '/\.gitignore$' || true)
           test -z "$leaked" || { echo "Secrets versionnés : $leaked"; exit 1; }
+      - name: Toutes les migrations Flyway sont publiées sur le cluster
+        run: |
+          missing=0
+          for f in infra/db/migrations/*.sql; do
+            grep -qF -- "- ${f#infra/db/}" infra/db/kustomization.yaml || { echo "Absente de infra/db/kustomization.yaml : $f"; missing=1; }
+          done
+          exit $missing
       - name: Rendu de la base
         run: kubectl kustomize k8s/apps/base > /tmp/base.yaml
       - name: Rendu de l'overlay devstack (secrets factices tirés des .example)

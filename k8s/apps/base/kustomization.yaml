@@ -16,6 +16,7 @@ labels:
 
 resources:
   - namespace.yaml
+  - postgres
   - auth-service
   - student-service
   - storage-worker

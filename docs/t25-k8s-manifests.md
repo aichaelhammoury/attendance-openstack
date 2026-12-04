@@ -3,12 +3,17 @@
 Objectif : déployer **auth-service** (T17), **student-service** (T22) et **storage-worker** (T21)
 sur le cluster k3s de T16, avec Kustomize, des Secrets pour les identifiants et des sondes sur chaque service.
 
+**Ajout : PostgreSQL sur le cluster.** Aucune tâche du plan n'installait la base sur Kubernetes
+(T12 la crée seulement dans le docker-compose local), alors que l'objectif du Sprint 05 demande la
+référence des photos « dans PostgreSQL, sur le cluster DevStack ». T25 l'ajoute (voir plus bas).
+
 ## Arborescence
 ```
 k8s/apps/
 ├── base/                          # commun à tous les environnements, sans aucun secret
 │   ├── kustomization.yaml         # namespace attendance + labels communs
 │   ├── namespace.yaml             # Pod Security « restricted »
+│   ├── postgres/                  # StatefulSet pgvector + Service + Job Flyway + rôle attendance_app
 │   ├── auth-service/              # ConfigMap + Deployment (2 réplicas) + Service :8000
 │   ├── student-service/           # ConfigMap + Deployment + Service :8000
 │   └── storage-worker/            # ConfigMap + Deployment + Service :8000 (sondes seulement)
@@ -38,6 +43,25 @@ k8s/apps/
 capability, seccomp `RuntimeDefault`, pas de jeton d'API Kubernetes monté. Le namespace applique
 Pod Security « restricted », qui refuse tout pod qui ne respecte pas ces règles.
 
+## PostgreSQL sur le cluster
+| Élément | Choix |
+|---|---|
+| Image | `pgvector/pgvector:0.8.7-pg17`, la même qu'en local (T10) |
+| Ressource | StatefulSet à 1 réplica, volume `local-path` de 5 Go (le pod reste lié à son nœud, T16) |
+| Adresse | `postgres.attendance.svc:5432`, base `attendance` |
+| Tables | Job `db-migrate` : Flyway 11.3.0 applique `infra/db/migrations` de T12 (**jamais** `seed/`) |
+| Comptes | `attendance` = propriétaire, utilisé seulement par Flyway ; `attendance_app` = services (lecture/écriture des données, aucune modification de structure) |
+| Sondes | `pg_isready` (startup jusqu'à 150 s pour le premier `initdb`, liveness, readiness) |
+| Ressources | 100m / 256Mi demandés, 1 CPU / 512Mi max |
+
+- `infra/db/kustomization.yaml` publie les migrations de B dans une ConfigMap. **Toute nouvelle
+  migration** (ex. `V2__refresh_tokens_identite.sql` de T17) doit y être ajoutée ; la CI le vérifie.
+- Le callback Flyway `afterMigrate__app_role.sql` crée `attendance_app` et lui redonne les droits
+  après chaque migration (nouvelles tables comprises).
+- Des rôles séparés par service (ex. seul `faces` lit les embeddings) sont prévus en **T43**.
+- Un Job est immuable : pour relancer les migrations,
+  `kubectl -n attendance delete job db-migrate --ignore-not-found` puis `kubectl apply -k …`.
+
 ## Secrets
 Les Secrets sont générés par Kustomize (`secretGenerator`) à partir de fichiers locaux :
 
@@ -47,6 +71,9 @@ for f in *.env.example; do cp "$f" "${f%.example}"; done   # puis remplir les va
 openssl genrsa -out jwt-private.pem 2048
 chmod 600 *.env jwt-private.pem
 ```
+
+- Dans `postgres.env`, choisir deux mots de passe (`openssl rand -hex 24`, lettres et chiffres seulement),
+  puis recopier `APP_PASSWORD` dans le `DATABASE_URL` des trois autres fichiers.
 
 - Le dossier `secrets/` a son propre `.gitignore` (tout est ignoré sauf les `*.example`), et la CI
   échoue si un vrai fichier de secret y est versionné.
@@ -92,11 +119,12 @@ Si les paquets GHCR sont privés, créer un Secret `ghcr-pull` (jeton `read:pack
 - **T17 (PR #33)** : l'image d'auth-service ne contient le vrai service qu'après la fusion de T17.
 - **T22 (B)** : les variables de `student-service-config` sont une proposition alignée sur T17/T21 ;
   B les ajuste selon son code.
-- **PostgreSQL** : `DATABASE_URL` doit pointer vers une base joignable depuis le cluster.
+- **T12 (B)** : les migrations sont reprises telles quelles ; B a été informé·e que la base est
+  maintenant aussi déployée sur le cluster.
 
 ## Vérification automatique (CI)
 Job `k8s-manifests` dans `.github/workflows/ci.yml`, exigé par `ci-ok` :
-1. aucun vrai secret versionné dans `secrets/` ;
+1. aucun vrai secret versionné dans `secrets/`, et chaque migration de `infra/db/migrations` est publiée ;
 2. `kubectl kustomize` de la base et de l'overlay (avec des secrets factices tirés des `.example`) ;
 3. `kubeconform -strict` : chaque ressource respecte le schéma Kubernetes.
 

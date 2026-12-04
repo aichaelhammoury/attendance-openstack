@@ -1,0 +1,12 @@
+# T25 (Sprint 05) — Migrations Flyway de T12 publiées dans Kubernetes sous forme de ConfigMap.
+# Utilisé par k8s/apps/base/postgres (Job db-migrate). Les données de test (seed/) ne vont
+# JAMAIS sur le cluster (docs/t12-database.md).
+# ⚠️ Chaque nouvelle migration Vn__*.sql doit être ajoutée à la liste ci-dessous
+#    (la CI échoue si un fichier de migrations/ manque).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+configMapGenerator:
+  - name: db-migrations
+    files:
+      - migrations/V1__schema.sql
