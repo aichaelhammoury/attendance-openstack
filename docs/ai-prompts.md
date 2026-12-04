@@ -168,6 +168,12 @@ Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depui
 - Prompt : « Corrige les écarts entre le schéma T12 et les contrats T04/T09 : identifiants UUID, tables manquantes (session_roster, recognition_jobs, notifications, refresh_tokens, processed_events), statuts des séances et des photos. »
 - Utilisation : infra/db/migrations/V1__schema.sql, docs/t12-database.md ; testé dans une base jetable (18 tables, 15 tests de contraintes).
 
+## T17 – Service d'authentification (Sprint 04)
+- Date : 2026-11-29
+- Outil : Claude
+- Prompt : « Guide-moi étape par étape pour T17 (rôle B) : service d'authentification FastAPI dans services/auth-service (squelette T20), en respectant le contrat T04 et l'interface T19. POST /login vérifie les identifiants auprès de Keystone et traduit les rôles (teacher, attendance-admin, swift-service), JWT RS256 avec clé publique JWKS, refresh tokens dans PostgreSQL avec rotation (migration V2), middleware réutilisable pour les autres services, limite de 5 tentatives par minute, tests unitaires (jeton valide, expiré, mauvais rôle) sans Keystone ni base pour la CI. »
+- Utilisation : services/auth-service/app (config, keystone, jwt_tokens, refresh_store, guard, problems, rate_limit, main), tests/, infra/db/migrations/V2__refresh_tokens_identite.sql, docs/t17-auth-service.md.
+
 ## Sprint 03 — T15 · Image Glance + template Heat (E)
 
 Outil : Claude Code (Claude Opus 5.5), le 26/11/2026.
@@ -199,7 +205,14 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
 - Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
 
-
+## T06 – Redémarrage : identité OVN et cluster k3s
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Après un redémarrage, le port 6443 ne répond plus (no route to host) et les agents Neutron
+  sont XXX : diagnostique, corrige, puis ajoute la vérification à restart-devstack.sh avec le
+  redémarrage automatique des VM du cluster. »
+- Utilisation : diagnostic OVN (system-id d'OVS différent de la machine enregistrée), correction, sections
+  4 ter et 7 de infra/devstack/restart-devstack.sh.
 ## Sprint 04 — T14a · Kafka sur Kubernetes, manifests Strimzi 1.x (D)
 - Date : 2026-12-03
 - Outil : Claude
