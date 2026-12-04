@@ -89,7 +89,8 @@ cd services/web && npm test && npm run dev
 
 - `pytest` : **28 OK** (type, taille, jeton absent/expiré/mauvaise clé, autre enseignant, admin, séance inconnue ou terminée, limite de 5, Idempotency-Key, Kafka indisponible sans ligne orpheline, en-têtes validés contre le schéma T09).
 - `npm test` : **16 OK** (8 de T19 + 8 de T24).
-- `scripts/e2e_upload.py` : voir la PR (résultat sur PostgreSQL 17 + Kafka 4.2.2 du docker-compose).
+- `scripts/e2e_upload.py` (04/12/2026, PostgreSQL 17 + Kafka 4.2.2 du docker-compose) : **11 OK sur 11**. Une photo de 8 Mo donne 202 et une ligne `class_photos` en `UPLOADED` (taille, sha256, enseignant). Le message `photo.uploaded` est relu dans Kafka : clé = `session_id`, image identique (même sha256), en-têtes cohérents. Avec la même `Idempotency-Key`, on obtient le même id et un seul message. La limite de 5 photos est respectée sur la vraie base. Le module et la séance de test sont supprimés à la fin.
+  Sous Windows, lancer avec `PYTHONIOENCODING=utf-8` (accents dans la sortie).
 
 ## Reste pour la revue de sprint
 
