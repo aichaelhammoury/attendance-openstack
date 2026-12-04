@@ -199,6 +199,14 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
 - Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
 
+
+## Sprint 04 — T14a · Kafka sur Kubernetes, manifests Strimzi 1.x (D)
+- Date : 2026-12-03
+- Outil : Claude
+- Prompt : « Wassima a besoin de mon Kafka Strimzi pour tester son storage-worker (T21) : vérifie que mes manifests k8s/kafka marchent avec la version actuelle de Strimzi. »
+- Utilisation : k8s/kafka/10-kafka.yaml et 20-topics.yaml passés en kafka.strimzi.io/v1, annotations retirées, Kafka 4.2.2 ; installation figée sur Strimzi 1.3.1 dans docs/t14-kafka.md ; 9 ressources validées contre les schémas CRD v1.
+- Prompt (04/12) : « Wassima a réparé le cluster, installe Strimzi, Kafka et les topics, puis rejoue les tests. » Utilisation : installation sur le k3s de T16, 23/23 tests OK depuis un pod, résultats dans docs/t14-kafka.md.
+
 ## Sprint 05 — T25 · Manifests Kubernetes (E)
 - Date : 2026-12-04
 - Outil : Claude Code
