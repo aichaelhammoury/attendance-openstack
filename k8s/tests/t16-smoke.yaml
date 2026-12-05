@@ -1,0 +1,62 @@
+# T16 — Test de fumée du cluster k3s : réseau inter-nœuds, DNS, ingress Traefik, storage class local-path.
+# kubectl apply -f k8s/tests/t16-smoke.yaml ; ... ; kubectl delete -f k8s/tests/t16-smoke.yaml
+apiVersion: v1
+kind: Namespace
+metadata: {name: t16-smoke}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: t16-smoke}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      affinity:   # une réplique par nœud : force le trafic entre VM
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector: {matchLabels: {app: web}}
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports: [{containerPort: 80}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: t16-smoke}
+spec:
+  selector: {app: web}
+  ports: [{port: 80, targetPort: 80}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: web, namespace: t16-smoke}
+spec:
+  rules:
+    - host: smoke.attendance.local
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: web, port: {number: 80}}}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: data, namespace: t16-smoke}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 100Mi}}   # storageClassName absent = local-path (défaut)
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: volume-test, namespace: t16-smoke}
+spec:
+  restartPolicy: Never
+  containers:
+    - name: writer
+      image: busybox:1.36
+      command: ["sh", "-c", "echo t16-ok > /data/test && cat /data/test"]
+      volumeMounts: [{name: data, mountPath: /data}]
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: data}

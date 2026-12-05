@@ -199,6 +199,17 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude
 - Prompt : « Fais ma tâche T14 du Sprint 03 : vérifier les topics dans le Kafka du docker-compose, écrire des scripts Python producteur/consommateur pour chaque topic, tester les cas difficiles (photo de 8 Mo, doublon, message invalide) et préparer les manifests Strimzi (1 broker KRaft, un KafkaTopic par topic). »
 - Utilisation : scripts/kafka (produce, consume, run_tests), k8s/kafka (namespace, Kafka, 7 KafkaTopic), docs/t14-kafka.md ; 23 tests OK en local.
+
+## T16 – Cluster Kubernetes (k3s)
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T16 (rôle A) : vérifier si Magnum est
+  disponible, sinon installer k3s sur les 3 VM créées par Heat, joindre les
+  2 workers, garder Traefik et local-path, vérifier avec kubectl get nodes,
+  partager le kubeconfig de façon sécurisée avec E ; bonus : storage class
+  Cinder (CSI). »
+- Utilisation : commandes de vérification (Magnum, stack Heat), installation
+  de k3s (server + agents), vérification du cluster, partage du kubeconfig.
 ## Sprint 04 — T20 · Docker et CI (E)
 - Date : 2026-11-28 / 2026-11-29
 - Outil : Claude

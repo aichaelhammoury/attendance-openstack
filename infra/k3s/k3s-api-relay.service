@@ -1,0 +1,15 @@
+# T16 — Relais de l'API Kubernetes : WSL:6443 -> k8s-cp (IP flottante 172.24.4.202:6443).
+# Exposé au groupe uniquement via le portproxy Windows sur l'IP Tailscale (voir docs/t16-k3s.md).
+# Installation : sudo cp infra/k3s/k3s-api-relay.service /etc/systemd/system/ && sudo systemctl enable --now k3s-api-relay
+[Unit]
+Description=Relais API Kubernetes (T16) WSL:6443 -> k8s-cp:6443
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/socat TCP-LISTEN:6443,fork,reuseaddr TCP:172.24.4.202:6443
+Restart=always
+DynamicUser=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
