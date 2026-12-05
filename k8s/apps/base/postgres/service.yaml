@@ -1,0 +1,12 @@
+# Adresse de la base pour les services : postgres.attendance.svc:5432
+# Service « headless » : requis par le StatefulSet, le nom DNS pointe directement sur le pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels: {app.kubernetes.io/name: postgres}
+spec:
+  clusterIP: None
+  selector: {app.kubernetes.io/name: postgres}
+  ports:
+    - {name: postgres, port: 5432, targetPort: postgres}

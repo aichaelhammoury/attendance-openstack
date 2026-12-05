@@ -1,0 +1,14 @@
+# PostgreSQL + pgvector sur le cluster (T25) et création des tables par Flyway (migrations T12).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../../../infra/db        # ConfigMap db-migrations (migrations de B, T12)
+  - service.yaml
+  - statefulset.yaml
+  - db-migrate-job.yaml
+
+configMapGenerator:
+  - name: db-callbacks
+    files:
+      - afterMigrate__app_role.sql

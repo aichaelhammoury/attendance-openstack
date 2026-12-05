@@ -1,0 +1,61 @@
+# student-service (T22) : CRUD étudiants / modules / inscriptions, import de la liste officielle,
+# envoi des photos de référence vers Swift (refusé sans consentement).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: student-service
+  labels: {app.kubernetes.io/name: student-service, app.kubernetes.io/component: api}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app.kubernetes.io/name: student-service}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: student-service, app.kubernetes.io/component: api}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: student-service
+          image: ghcr.io/aichaelhammoury/attendance-student-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: student-service-config}
+            - secretRef: {name: student-service-secrets}   # DATABASE_URL, OS_AUTH_URL, OS_PASSWORD
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}   # fichiers envoyés (CSV, photos) avant Swift
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          startupProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}

@@ -7,3 +7,4 @@ __pycache__/
 requirements-dev.txt
 Dockerfile
 .dockerignore
+scripts/

@@ -182,15 +182,52 @@ jobs:
         if: always()
         run: docker compose -f docker-compose.dev.yml down -v
 
+  # T25 (Sprint 05) : les manifests Kustomize se construisent et respectent le schéma Kubernetes.
+  k8s-manifests:
+    name: Manifests Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KUBECONFORM_VERSION: v0.6.7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer kubeconform
+        run: |
+          curl -sSfL -o /tmp/kc.tgz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          tar -xzf /tmp/kc.tgz -C /tmp kubeconform && sudo mv /tmp/kubeconform /usr/local/bin/
+      - name: Aucun vrai secret commité
+        run: |
+          leaked=$(git ls-files k8s/apps/overlays/devstack/secrets | grep -v -e '\.example$' -e '/\.gitignore$' || true)
+          test -z "$leaked" || { echo "Secrets versionnés : $leaked"; exit 1; }
+      - name: Toutes les migrations Flyway sont publiées sur le cluster
+        run: |
+          missing=0
+          for f in infra/db/migrations/*.sql; do
+            grep -qF -- "- ${f#infra/db/}" infra/db/kustomization.yaml || { echo "Absente de infra/db/kustomization.yaml : $f"; missing=1; }
+          done
+          exit $missing
+      - name: Rendu de la base
+        run: kubectl kustomize k8s/apps/base > /tmp/base.yaml
+      - name: Rendu de l'overlay devstack (secrets factices tirés des .example)
+        working-directory: k8s/apps/overlays/devstack/secrets
+        run: |
+          for f in *.env.example; do cp "$f" "${f%.example}"; done
+          echo factice > jwt-private.pem
+          kubectl kustomize .. > /tmp/devstack.yaml
+      - name: Validation du schéma (kubeconform)
+        run: kubeconform -strict -summary /tmp/base.yaml /tmp/devstack.yaml
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [python, web, sprint04-demo]
+    needs: [python, web, sprint04-demo, k8s-manifests]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les jobs sont verts ?
         run: |
-          echo "python=${{ needs.python.result }} web=${{ needs.web.result }} demo=${{ needs.sprint04-demo.result }}"
+          echo "python=${{ needs.python.result }} web=${{ needs.web.result }} demo=${{ needs.sprint04-demo.result }} k8s=${{ needs.k8s-manifests.result }}"
           test "${{ needs.python.result }}" = success &&
           test "${{ needs.web.result }}" = success &&
-          test "${{ needs.sprint04-demo.result }}" = success
+          test "${{ needs.sprint04-demo.result }}" = success &&
+          test "${{ needs.k8s-manifests.result }}" = success

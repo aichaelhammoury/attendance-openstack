@@ -107,3 +107,15 @@ docker compose -f docker-compose.dev.yml up -d flyway
 - Sur la VM DevStack, lancer seulement `postgres` et `flyway` : le Swift du docker-compose utilise le port 8080, comme le Swift de DevStack.
 - ABAC prévu : `attendance.sessions.teacher_id` (ID Keystone) est indexé, pour limiter chaque enseignant à ses séances.
 - La taille `vector(128)` dépend du modèle SFace : changer de modèle demandera une nouvelle migration.
+
+## Rôles PostgreSQL par service (T04, T43)
+
+Chaque service se connecte avec son propre rôle, qui n'a des droits que sur ses tables.
+Le mot de passe n'est jamais dans Git : Flyway remplace `${…_password}` par une variable
+d'environnement (`.env` en local, Secret Kubernetes sur le cluster).
+
+| Migration | Rôle | Droits | Mot de passe |
+| --- | --- | --- | --- |
+| `V3__role_storage_worker.sql` | `storage_worker` (T21) | `SELECT` sessions, session_roster ; `SELECT, INSERT, UPDATE` class_photos ; `SELECT, INSERT` processed_events (schéma `attendance`) | `FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD` (dans `docker-compose.dev.yml` : `STORAGE_WORKER_DB_PASSWORD` du `.env`) |
+
+Les rôles des autres services seront ajoutés de la même façon (T43).

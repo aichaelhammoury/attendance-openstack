@@ -1,0 +1,11 @@
+# Adresse interne : http://student-service.attendance.svc:8000
+apiVersion: v1
+kind: Service
+metadata:
+  name: student-service
+  labels: {app.kubernetes.io/name: student-service}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: student-service}
+  ports:
+    - {name: http, port: 8000, targetPort: http}

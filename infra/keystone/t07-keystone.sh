@@ -46,7 +46,9 @@ echo "== 2. Rôles =="
 # admin, member et reader existent déjà dans Keystone.
 # swift-service : rôle SANS droit OpenStack pour les comptes de service ;
 # il servira dans les ACL des conteneurs Swift au Sprint 03 (T11).
-for role in teacher swift-service; do
+# attendance-admin : administrateur de l'APPLICATION (T17 le traduit en rôle « admin » dans le JWT).
+# Aucune permission OpenStack ; on n'utilise jamais le rôle admin de Keystone (droits sur tout le cloud).
+for role in teacher attendance-admin swift-service; do
   openstack role create --or-show "$role" >/dev/null
   echo "rôle : $role"
 done
@@ -82,6 +84,7 @@ create_user user-c       "Personne C - IA / reconnaissance faciale"
 create_user user-d       "Personne D - événements Kafka et frontend"
 create_user user-e       "Personne E - DevOps / CI-CD"
 create_user teacher-demo "Enseignant de test pour la démo"
+create_user admin-demo   "Administrateur de l'application pour la démo (T17)"
 create_user svc-storage     "Service : dépôt des photos dans Swift"
 create_user svc-recognition "Service : lecture des photos pour la reconnaissance"
 create_user svc-cicd        "Service : pipeline CI/CD (déploiement)"
@@ -98,6 +101,7 @@ grant user-c          reader
 grant user-d          reader
 grant user-e          member
 grant teacher-demo    teacher
+grant admin-demo      attendance-admin
 grant svc-storage     swift-service   # accès Swift via ACL au Sprint 03 (T11)
 grant svc-recognition swift-service   # idem ; lecture seule à séparer au Sprint 03
 grant svc-cicd        member

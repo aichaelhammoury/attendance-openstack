@@ -1,0 +1,77 @@
+# auth-service (T17) : POST /api/auth/login -> Keystone -> JWT RS256, et JWKS pour les autres services.
+# Sans état (refresh tokens dans PostgreSQL) : 2 réplicas répartis sur les 2 workers.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  labels: {app.kubernetes.io/name: auth-service, app.kubernetes.io/component: api}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}   # jamais moins de 2 pods prêts pendant une mise à jour
+  selector:
+    matchLabels: {app.kubernetes.io/name: auth-service}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: auth-service, app.kubernetes.io/component: api}
+    spec:
+      automountServiceAccountToken: false   # le service n'appelle pas l'API Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001                    # utilisateur créé dans le Dockerfile (T20)
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app.kubernetes.io/name: auth-service}
+      containers:
+        - name: auth-service
+          image: ghcr.io/aichaelhammoury/attendance-auth-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: auth-service-config}
+            - secretRef: {name: auth-service-secrets}     # DATABASE_URL
+          volumeMounts:
+            - {name: jwt-key, mountPath: /var/run/secrets/attendance/jwt, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          # Démarrage : jusqu'à 60 s avant que la liveness ne prenne le relais.
+          startupProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 5
+            failureThreshold: 12
+          # Liveness : le processus répond. Échec -> Kubernetes redémarre le conteneur.
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Readiness : dépendances prêtes. Échec -> le pod est retiré du Service, sans redémarrage.
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: jwt-key
+          secret:
+            secretName: auth-service-jwt
+            defaultMode: 0440
+            items:
+              - {key: jwt-private.pem, path: jwt-private.pem}
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}

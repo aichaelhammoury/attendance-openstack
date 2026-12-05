@@ -168,6 +168,12 @@ Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depui
 - Prompt : « Corrige les écarts entre le schéma T12 et les contrats T04/T09 : identifiants UUID, tables manquantes (session_roster, recognition_jobs, notifications, refresh_tokens, processed_events), statuts des séances et des photos. »
 - Utilisation : infra/db/migrations/V1__schema.sql, docs/t12-database.md ; testé dans une base jetable (18 tables, 15 tests de contraintes).
 
+## T17 – Service d'authentification (Sprint 04)
+- Date : 2026-11-29
+- Outil : Claude
+- Prompt : « Guide-moi étape par étape pour T17 (rôle B) : service d'authentification FastAPI dans services/auth-service (squelette T20), en respectant le contrat T04 et l'interface T19. POST /login vérifie les identifiants auprès de Keystone et traduit les rôles (teacher, attendance-admin, swift-service), JWT RS256 avec clé publique JWKS, refresh tokens dans PostgreSQL avec rotation (migration V2), middleware réutilisable pour les autres services, limite de 5 tentatives par minute, tests unitaires (jeton valide, expiré, mauvais rôle) sans Keystone ni base pour la CI. »
+- Utilisation : services/auth-service/app (config, keystone, jwt_tokens, refresh_store, guard, problems, rate_limit, main), tests/, infra/db/migrations/V2__refresh_tokens_identite.sql, docs/t17-auth-service.md.
+
 ## Sprint 03 — T15 · Image Glance + template Heat (E)
 
 Outil : Claude Code (Claude Opus 5.5), le 26/11/2026.
@@ -207,9 +213,29 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
   photo.stored, en respectant les schémas T09, l'idempotence et le modèle de service de T20. »
 - Utilisation : code du worker (services/storage-worker), tests unitaires, test Swift sur DevStack, Dockerfile,
   manifests Kubernetes, documentation docs/t21-storage-worker.md.
+## T06 – Redémarrage : identité OVN et cluster k3s
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Après un redémarrage, le port 6443 ne répond plus (no route to host) et les agents Neutron
+  sont XXX : diagnostique, corrige, puis ajoute la vérification à restart-devstack.sh avec le
+  redémarrage automatique des VM du cluster. »
+- Utilisation : diagnostic OVN (system-id d'OVS différent de la machine enregistrée), correction, sections
+  4 ter et 7 de infra/devstack/restart-devstack.sh.
 ## Sprint 04 — T14a · Kafka sur Kubernetes, manifests Strimzi 1.x (D)
 - Date : 2026-12-03
 - Outil : Claude
 - Prompt : « Wassima a besoin de mon Kafka Strimzi pour tester son storage-worker (T21) : vérifie que mes manifests k8s/kafka marchent avec la version actuelle de Strimzi. »
 - Utilisation : k8s/kafka/10-kafka.yaml et 20-topics.yaml passés en kafka.strimzi.io/v1, annotations retirées, Kafka 4.2.2 ; installation figée sur Strimzi 1.3.1 dans docs/t14-kafka.md ; 9 ressources validées contre les schémas CRD v1.
 - Prompt (04/12) : « Wassima a réparé le cluster, installe Strimzi, Kafka et les topics, puis rejoue les tests. » Utilisation : installation sur le k3s de T16, 23/23 tests OK depuis un pod, résultats dans docs/t14-kafka.md.
+
+## Sprint 05 — T24 · Upload de photo (D)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « On passe au Sprint 05 : fais ma tâche T24. Page d'upload (fichier ou appareil photo du téléphone avec <input capture>), API d'upload qui vérifie le token, le type et la taille puis publie photo.uploaded avec l'ID de séance, et affichage de l'état à l'enseignant. »
+- Utilisation : services/attendance-service (POST/GET /sessions/{id}/photos, guard.py de T17, transaction class_photos + Kafka, Idempotency-Key, 28 tests + scripts/e2e_upload.py), services/web (UploadPage, compression, API simulée, 8 tests), docs/t24-upload.md.
+## Sprint 05 — T25 · Manifests Kubernetes (E)
+- Date : 2026-12-04
+- Outil : Claude Code
+- Prompt : « Je suis E, je veux faire le sprint 5 » (guide des sprints collé). Reformulé : « Fais ma tâche T25 : Deployment, Service et ConfigMap pour auth-service, student-service et storage-worker avec Kustomize ; identifiants dans des Secrets Kubernetes (mot de passe DB, utilisateur Swift, utilisateur de service Keystone) ; probes liveness et readiness sur chaque service. »
+- Suite : « Personne n'a la tâche d'installer PostgreSQL sur le cluster : fais-le dans T25. » → StatefulSet pgvector, Job Flyway (migrations T12 sans seed), rôle attendance_app.
+- Utilisation : k8s/apps (base + overlay devstack, postgres, secretGenerator depuis des fichiers locaux ignorés par Git), job CI k8s-manifests (kustomize + kubeconform), docs/t25-k8s-manifests.md. Rendu vérifié en local avec kubectl kustomize ; déploiement sur le k3s à faire par E.
