@@ -11,19 +11,16 @@ import os
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from app.config import get_settings
-from app.guard import JwksKeySource, JwtGuard
+from app.deps import guard, settings  # noqa: F401  (guard est utilisé par les routes)
 from app.problems import install_problem_handlers
+from app.students import router as students_router
 
 SERVICE = "student-service"
 VERSION = os.getenv("APP_VERSION", "0.1.0")
 
-settings = get_settings()
-# Clé publique lue sur auth-service au premier jeton reçu, puis gardée en cache 1 h.
-guard = JwtGuard(JwksKeySource(settings.jwks_url), issuer=settings.jwt_issuer)
-
 app = FastAPI(title=SERVICE, version=VERSION)
 install_problem_handlers(app)
+app.include_router(students_router)
 
 
 def database_ok() -> bool:
