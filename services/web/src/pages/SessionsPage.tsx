@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import SessionCreate from '../components/SessionCreate';
 import { ApiError } from '../api/client';
 import { listModules, listSessions } from '../api/endpoints';
 import type { Module, Session, SessionStatus } from '../api/types';
@@ -60,9 +61,10 @@ export default function SessionsPage() {
             <option key={m.id} value={m.id}>{m.code} · {m.name}</option>
           ))}
         </select>
-        <button type="button" disabled title="Disponible au Sprint 05 (upload de photo, T24)">
-          Nouvelle séance
-        </button>
+        {isTeacher && (
+          <SessionCreate key={moduleId} moduleId={moduleId}
+            onCreated={(session) => setSessions((current) => [session, ...(current ?? [])])} />
+        )}
       </div>
 
       <h2>Séances</h2>

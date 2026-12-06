@@ -2,6 +2,8 @@
 
 Contrat : docs/T04-microservices/openapi/attendance-service.yaml
   GET  /health/live, /health/ready
+  GET  /api/attendance/sessions?module_id=…           (teacher du module ou admin)
+  POST /api/attendance/sessions                        (teacher du module) → 201
   POST /api/attendance/sessions/{session_id}/photos   (teacher de la séance) → 202 + photo.uploaded
   GET  /api/attendance/sessions/{session_id}/photos   (teacher de la séance ou admin)
 Les autres routes (séances, présences, export) arrivent avec T27, T32 et T34.
@@ -20,6 +22,7 @@ from app.guard import Credentials, JwksKeySource, JwtGuard, Principal
 from app.photos import read_photo
 from app.problems import ProblemError, install_problem_handlers
 from app.repository import PhotoLimitReached, PostgresRepository, Repository, SessionNotFound
+from app.sessions import SessionCreate, create_session, list_sessions
 
 SERVICE = "attendance-service"
 VERSION = os.getenv("APP_VERSION", "0.1.0")
@@ -151,3 +154,13 @@ async def upload_photo(
             503, "Service indisponible", "La photo n'a pas pu être transmise, réessayez.", "unavailable"
         ) from exc
     return saved
+
+
+@app.get(PREFIX + "/sessions")
+def get_sessions(module_id: uuid.UUID, user: User) -> list[dict[str, Any]]:
+    return list_sessions(get_settings().database_url, module_id, user)
+
+
+@app.post(PREFIX + "/sessions", status_code=201)
+def post_session(body: SessionCreate, user: User) -> dict[str, Any]:
+    return create_session(get_settings().database_url, body, user)

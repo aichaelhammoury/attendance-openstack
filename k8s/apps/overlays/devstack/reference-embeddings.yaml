@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reference-embeddings
+  namespace: attendance
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: reference-embeddings}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: reference-embeddings}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: worker
+          image: ghcr.io/aichaelhammoury/attendance-face-recognition-service:latest
+          command: [python, -m, app.reference_worker]
+          envFrom:
+            - secretRef: {name: reference-embeddings-secrets}
+          env:
+            - {name: KAFKA_BOOTSTRAP, value: attendance-kafka-bootstrap.kafka.svc:9092}
+            - {name: FACE_MODELS_DIR, value: /models}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            exec:
+              command: [sh, -c, "test -r /models/face_detection_yunet_2023mar.onnx && test -r /models/face_recognition_sface_2021dec.onnx"]
+          volumeMounts:
+            - {name: models, mountPath: /models, readOnly: true}
+      volumes:
+        - name: models
+          persistentVolumeClaim: {claimName: face-models}
