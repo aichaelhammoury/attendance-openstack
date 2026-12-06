@@ -10,6 +10,7 @@ from app.catalog import database
 from app.catalog import router as catalog_router
 from app.imports import publish_pending
 from app.imports import router as imports_router
+from app.problems import install_problem_handlers
 
 SERVICE = "student-service"
 VERSION = os.getenv("APP_VERSION", "0.1.0")
@@ -39,6 +40,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title=SERVICE, version=VERSION, lifespan=lifespan)
+install_problem_handlers(app)
 app.include_router(catalog_router)
 app.include_router(imports_router)
 

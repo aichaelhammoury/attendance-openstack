@@ -4,7 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from psycopg import sql
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
@@ -18,8 +18,10 @@ guard = JwtGuard(
 )
 admin = guard.require_roles("admin")
 module_reader = guard.require_roles("admin", "teacher", "service")
+staff = guard.require_roles("admin", "teacher")
 Admin = Annotated[Principal, Depends(admin)]
 ModuleReader = Annotated[Principal, Depends(module_reader)]
+Staff = Annotated[Principal, Depends(staff)]
 YEAR_PATTERN = r"^\d{4}-\d{4}$"
 
 
@@ -62,7 +64,7 @@ def require_row(row):
     return row
 
 
-def register_catalog(path, table, schema):
+def register_catalog(path, table, schema, with_list=True):
     target = sql.Identifier("students", table)
     columns = sql.SQL("*, title AS name") if table == "modules" else sql.SQL("*")
     reader = ModuleReader if table == "modules" else Admin
@@ -73,7 +75,6 @@ def register_catalog(path, table, schema):
             data["title"] = data.pop("name")
         return data
 
-    @router.get(path)
     def list_rows(user: reader):
         query = sql.SQL("SELECT {} FROM {}").format(columns, target)
         with database() as db:
@@ -81,6 +82,9 @@ def register_catalog(path, table, schema):
                 visible = query + sql.SQL(" WHERE teacher_id = %s ORDER BY id")
                 return db.execute(visible, (user.id,)).fetchall()
             return db.execute(query + sql.SQL(" ORDER BY id")).fetchall()
+
+    if with_list:
+        router.get(path)(list_rows)
 
     @router.get(path + "/{item_id}")
     def get_row(item_id: UUID, user: reader):
@@ -121,9 +125,66 @@ def register_catalog(path, table, schema):
         return Response(status_code=204)
 
 
-register_catalog("/students", "students", Student)
+register_catalog("/students", "students", Student, with_list=False)
 register_catalog("/modules", "modules", Module)
 register_catalog("/enrollments", "enrollments", Enrollment)
+
+
+# GET /students (contrat T04, StudentPage) : recherche, filtre filière, pagination.
+# ABAC : un admin voit tous les étudiants ; un enseignant ne voit que ceux inscrits à ses modules.
+STUDENT_FILTER = """
+FROM students.students s
+WHERE (%(like)s::text IS NULL
+       OR s.cne ILIKE %(like)s OR s.first_name ILIKE %(like)s OR s.last_name ILIKE %(like)s)
+  AND (%(filiere)s::text IS NULL OR s.filiere = %(filiere)s)
+  AND (%(teacher)s::text IS NULL OR EXISTS (
+        SELECT 1 FROM students.enrollments e JOIN students.modules m ON m.id = e.module_id
+        WHERE e.student_id = s.id AND m.teacher_id = %(teacher)s))
+"""
+STUDENT_PAGE = (
+    "SELECT s.id, s.cne, s.first_name, s.last_name, s.email, s.filiere, s.created_at, "
+    "EXISTS (SELECT 1 FROM faces.consents c "
+    "WHERE c.student_id = s.id AND c.revoked_at IS NULL) AS has_consent, "
+    "(SELECT count(*) FROM faces.reference_photos p WHERE p.student_id = s.id) AS photo_count "
+    + STUDENT_FILTER
+    + " ORDER BY s.last_name, s.first_name, s.id LIMIT %(size)s OFFSET %(offset)s"
+)
+STUDENT_TOTAL = "SELECT count(*) AS total " + STUDENT_FILTER
+
+
+def like_pattern(q):
+    """Recherche « contient », en échappant les jokers SQL tapés par l’utilisateur."""
+    if not q:
+        return None
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def search_students(q, filiere, page, size, teacher_id):
+    params = {
+        "like": like_pattern(q),
+        "filiere": filiere,
+        "teacher": teacher_id,
+        "size": size,
+        "offset": page * size,
+    }
+    with database() as db:
+        items = db.execute(STUDENT_PAGE, params).fetchall()
+        total = db.execute(STUDENT_TOTAL, params).fetchone()["total"]
+    return items, total
+
+
+@router.get("/students")
+def list_students(
+    user: Staff,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    filiere: Annotated[str | None, Query(max_length=100)] = None,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    teacher_id = None if user.has_any("admin") else user.id
+    items, total = search_students(q, filiere, page, size, teacher_id)
+    return {"items": items, "page": page, "size": size, "total": total}
 
 
 class EnrollmentBatch(BaseModel):
