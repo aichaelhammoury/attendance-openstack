@@ -29,10 +29,10 @@ patches:
         value: [{name: ghcr-pull}]
 images:
   - name: ghcr.io/aichaelhammoury/attendance-auth-service
-    newTag: sha-797357a
+    newTag: sha-24979c0
   - name: ghcr.io/aichaelhammoury/attendance-student-service
-    newTag: sha-797357a
+    newTag: sha-24979c0
   - name: ghcr.io/aichaelhammoury/attendance-storage-worker
-    newTag: sha-797357a
+    newTag: sha-24979c0
   - name: ghcr.io/aichaelhammoury/attendance-face-recognition-service
-    newTag: sha-797357a
+    newTag: sha-24979c0
