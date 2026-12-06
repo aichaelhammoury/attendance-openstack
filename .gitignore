@@ -35,4 +35,5 @@ Thumbs.db
 *.jpg
 *.jpeg
 *.png
+# Dataset Facer Classroom (redistribution interdite), modèles ONNX, manifestes nominatifs
 data/
