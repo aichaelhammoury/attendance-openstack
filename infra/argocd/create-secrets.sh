@@ -16,6 +16,7 @@ missing=0
 apply_env postgres-secrets                 postgres.env                 || missing=1
 apply_env auth-service-secrets             auth-service.env             || missing=1
 apply_env student-service-secrets          student-service.env          || missing=1
+apply_env attendance-service-secrets       attendance-service.env       || missing=1
 apply_env storage-worker-secrets           storage-worker.env           || missing=1
 apply_env face-recognition-service-secrets face-recognition-service.env || missing=1
 if [[ -f jwt-private.pem ]]; then

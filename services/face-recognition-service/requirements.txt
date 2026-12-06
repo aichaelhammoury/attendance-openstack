@@ -1,2 +1,8 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
+psycopg[binary]==3.2.3
+confluent-kafka==2.6.1
+python-swiftclient==4.6.0
+python-keystoneclient==5.5.0
+opencv-python-headless==4.10.0.84
+numpy==2.1.3

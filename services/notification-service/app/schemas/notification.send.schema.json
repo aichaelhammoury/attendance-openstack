@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://presence.ensa.local/schemas/events/notification.send.schema.json",
+  "title": "notification.send",
+  "description": "N'importe quel service → notification-service. Clé du message = destinataire.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "version",
+    "occurred_at",
+    "producer",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant unique du message ; sert à ignorer les doublons (table processed_events)"
+    },
+    "event_type": {
+      "const": "notification.send"
+    },
+    "version": {
+      "const": 1,
+      "description": "Version du schéma ; on l'incrémente si un champ obligatoire change"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment où le fait s'est produit (UTC)"
+    },
+    "producer": {
+      "enum": [
+        "attendance-service",
+        "student-service",
+        "face-recognition-service",
+        "storage-worker"
+      ]
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "to",
+        "template",
+        "params"
+      ],
+      "properties": {
+        "to": {
+          "type": "string",
+          "description": "Adresse e-mail, ou \"admins\" pour la boîte de l'administration",
+          "anyOf": [
+            {
+              "format": "email"
+            },
+            {
+              "const": "admins"
+            }
+          ]
+        },
+        "template": {
+          "enum": [
+            "RECOGNITION_FAILED",
+            "REFERENCE_PHOTO_REJECTED",
+            "BIOMETRICS_ERASED",
+            "REPEATED_ABSENCE"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "integer",
+              "boolean"
+            ]
+          }
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    }
+  }
+}
