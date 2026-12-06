@@ -279,3 +279,8 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude Code
 - Prompt : « fais le test de rollback »
 - Utilisation : version cassée (tag inexistant) puis `git revert` sur l'overlay gitops, commits `[skip ci]` ; temps mesurés avec kubectl et notés dans docs/t30-recognition-cd.md §4.
+## Sprint 06 — T28 · Service de reconnaissance (C)
+- Date : 2026-12-06
+- Outil : Claude (Claude Code)
+- Prompt : « Je suis en sprint 6 et je suis la personne C : vérifie mes sprints précédents puis termine le sprint 6 avec moi (YuNet et SFace déjà choisis). » (guide des sprints collé)
+- Utilisation : alignement du worker T28 sur la ConfigMap et le Secret de T30 (KAFKA_BOOTSTRAP, DATABASE_URL, variables OS_*), seuils ajoutés à la ConfigMap, filtre des consentements actifs dans la recherche pgvector, Secret d'exemple sur le rôle face_recognition (V5), corrections ruff, 5 tests ajoutés (12 au total), docs/t28-recognition.md. Compatibilité vérifiée avec l'outil de D (scripts/kafka/t28_session.py) : messages conformes au schéma T09 dans les deux sens. Test sur le cluster à faire par C.
