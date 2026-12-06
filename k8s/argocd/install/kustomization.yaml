@@ -1,0 +1,29 @@
+# T30 (Sprint 06) — Argo CD dans le cluster k3s : déploiement continu en mode « pull ».
+# Le cluster DevStack n'est pas joignable depuis Internet : un runner GitHub ne peut pas y déployer.
+# Argo CD, lui, sort vers GitHub, lit k8s/apps/overlays/gitops et applique les changements.
+#   kubectl apply -k k8s/argocd/install --server-side    (CRD volumineuses : server-side obligatoire)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+
+resources:
+  - namespace.yaml
+  # Version figée (v3.6.4, 2 déc. 2026) : une mise à jour d'Argo CD passe par une PR
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
+
+# Budget RAM (nœuds de 4 Go) : on coupe ce qui ne sert pas au projet.
+#   dex (SSO), notifications et applicationset (une seule Application) -> 0 réplica.
+patches:
+  - target: {kind: Deployment, name: argocd-dex-server}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 0}
+  - target: {kind: Deployment, name: argocd-notifications-controller}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 0}
+  - target: {kind: Deployment, name: argocd-applicationset-controller}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 0}
+  # Vérifier Git toutes les 60 s au lieu de 180 s : une fusion est déployée en ~1 à 2 min
+  - target: {kind: ConfigMap, name: argocd-cm}
+    patch: |-
+      - {op: add, path: /data, value: {timeout.reconciliation: 60s}}
