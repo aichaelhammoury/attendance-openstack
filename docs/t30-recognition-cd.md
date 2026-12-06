@@ -45,7 +45,17 @@ kubectl -n argocd rollout status deploy/argocd-repo-server deploy/argocd-server 
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
 ```
 
-Version figée : v3.6.4. dex, notifications et applicationset sont à 0 réplica pour tenir dans le budget RAM (environ 500 Mi au total pour le reste).
+Version figée : v3.6.4. dex, notifications et applicationset sont à 0 réplica pour tenir dans le budget RAM. Les quatre pods restants ont des requests et limits, pour que le scheduler compte leur mémoire :
+
+| Pod | requests | limits |
+|---|---|---|
+| argocd-application-controller | 100m / 384 Mi | 1 CPU / 768 Mi |
+| argocd-repo-server | 50m / 192 Mi | 500m / 512 Mi |
+| argocd-server | 50m / 128 Mi | 500m / 256 Mi |
+| argocd-redis | 20m / 64 Mi | 200m / 128 Mi |
+| **Total demandé** | **≈ 770 Mi** | |
+
+Preuve du budget RAM après le déploiement, à garder pour le rapport : `kubectl top nodes` et `kubectl -n argocd top pods`.
 
 ### Accès au dépôt privé : clé de déploiement en lecture seule
 
