@@ -15,3 +15,4 @@ configMapGenerator:
       - migrations/V4__student_catalog.sql           # T22 : catalogue étudiants
       - migrations/V5__role_face_recognition.sql     # T28/T30 : rôle face_recognition
       - migrations/V6__notification_relance.sql       # T29 : relance des e-mails en échec
+      - migrations/V7__attendance_recognized.sql      # T27 : résultats de reconnaissance

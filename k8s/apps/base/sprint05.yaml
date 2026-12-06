@@ -5,6 +5,7 @@ metadata:
 data:
   AUTH_JWKS_URL: http://auth-service:8000/api/auth/.well-known/jwks.json
   KAFKA_BOOTSTRAP: attendance-kafka-bootstrap.kafka.svc:9092
+  CONSUMER_ENABLED: "true"   # T27 : consomme faces.recognized
 ---
 apiVersion: apps/v1
 kind: Deployment

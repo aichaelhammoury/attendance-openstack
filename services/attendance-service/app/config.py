@@ -16,6 +16,8 @@ class Settings:
     max_photo_bytes: int
     max_photos_per_session: int
     kafka_timeout_s: float
+    kafka_group: str = "attendance-service"
+    consumer_enabled: bool = False
 
 
 @lru_cache
@@ -29,4 +31,7 @@ def get_settings() -> Settings:
         max_photo_bytes=int(os.getenv("MAX_PHOTO_BYTES", str(MAX_PHOTO_BYTES))),
         max_photos_per_session=int(os.getenv("MAX_PHOTOS_PER_SESSION", "5")),
         kafka_timeout_s=float(os.getenv("KAFKA_TIMEOUT_S", "10")),
+        kafka_group=os.getenv("KAFKA_GROUP", "attendance-service"),
+        # T27 : consommateur faces.recognized ; désactivé par défaut (tests, CI), activé dans le ConfigMap
+        consumer_enabled=os.getenv("CONSUMER_ENABLED", "false").lower() in ("1", "true", "yes"),
     )
