@@ -12,7 +12,7 @@ Objectif : une photo stockée est analysée et les étudiants reconnus sont publ
 | T27 · Squelette du service de présences (`faces.recognized`, `GET /sessions/{id}/recognized`) | B (Salma) | — | Pas encore de PR | Ouvrir la PR |
 | T28 · Microservice de reconnaissance (`photo.stored` → `faces.recognized`) | C (Farah) | — (outil de test Kafka : #43, D) | Pas encore de PR pour le service | Ouvrir la PR ; rôle PostgreSQL prêt dans #50 |
 | T29 · Service de notification (e-mail) | D (Hajar) | #44 | Ouverte | Relecture, fusion |
-| T30 · Déploiement de la reconnaissance + CD Argo CD | E (Aïcha) | #49 (approuvée), #50 | Ouvertes | Fusion, installation d'Argo CD, test de retour arrière |
+| T30 · Déploiement de la reconnaissance + CD Argo CD | E (DevOps, SM) | #49 (approuvée), #50 | Ouvertes | Fusion, installation d'Argo CD, test de retour arrière |
 
 Dépendances à respecter :
 
