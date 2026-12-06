@@ -1,0 +1,42 @@
+# T30 (Sprint 06) — Overlay lu par Argo CD (déploiement continu).
+# Différence avec overlays/devstack : AUCUN secretGenerator. Argo CD ne voit que Git, et les secrets
+# ne sont pas dans Git. Ils sont créés une fois à la main avec infra/argocd/create-secrets.sh, sous
+# leur nom simple (auth-service-secrets, postgres-secrets…), que les manifests de la base référencent.
+#
+# Les tags d'image sont réécrits par la CI (job « Déploiement : tags d'image ») à chaque fusion sur main :
+# un nouveau commit ici = Argo CD déploie la nouvelle version. Retour arrière = git revert de ce commit.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: attendance
+resources:
+  - ../../base
+patches:
+  - path: keystone-url.yaml # copie de ../devstack (kustomize refuse un fichier hors du dossier)
+  # Un Job ne peut pas être modifié : Argo CD le recrée à chaque synchronisation (migrations Flyway)
+  - target: {kind: Job, name: db-migrate}
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          argocd.argoproj.io/hook: Sync
+          argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+  # Paquets GHCR privés (dépôt privé) : jeton read:packages dans le Secret ghcr-pull (create-secrets.sh).
+  # Si les images deviennent publiques, ce Secret absent ne gêne pas le téléchargement.
+  - target: {kind: Deployment}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/imagePullSecrets
+        value: [{name: ghcr-pull}]
+images:
+  - name: ghcr.io/aichaelhammoury/attendance-auth-service
+    newTag: sha-586d04a
+  - name: ghcr.io/aichaelhammoury/attendance-student-service
+    newTag: sha-586d04a
+  - name: ghcr.io/aichaelhammoury/attendance-storage-worker
+    newTag: latest
+  - name: ghcr.io/aichaelhammoury/attendance-face-recognition-service
+    newTag: sha-586d04a
+  - name: ghcr.io/aichaelhammoury/attendance-attendance-service
+    newTag: latest
+  - name: ghcr.io/aichaelhammoury/attendance-web
+    newTag: latest

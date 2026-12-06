@@ -1,0 +1,84 @@
+# T30 (Sprint 06) — Argo CD dans le cluster k3s : déploiement continu en mode « pull ».
+# Le cluster DevStack n'est pas joignable depuis Internet : un runner GitHub ne peut pas y déployer.
+# Argo CD, lui, sort vers GitHub, lit k8s/apps/overlays/gitops et applique les changements.
+#   kubectl apply -k k8s/argocd/install --server-side    (CRD volumineuses : server-side obligatoire)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+
+resources:
+  - namespace.yaml
+  # Version figée (v3.6.4, 2 déc. 2026) : une mise à jour d'Argo CD passe par une PR
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
+
+# Budget RAM (nœuds de 4 Go) : on coupe ce qui ne sert pas au projet.
+#   dex (SSO), notifications et applicationset (une seule Application) -> 0 réplica.
+patches:
+  - target: {kind: Deployment, name: argocd-dex-server}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 0}
+  - target: {kind: Deployment, name: argocd-notifications-controller}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 0}
+  - target: {kind: Deployment, name: argocd-applicationset-controller}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 0}
+  # Vérifier Git toutes les 60 s au lieu de 180 s : une fusion est déployée en ~1 à 2 min.
+  # Patch de fusion (strategic merge) : ajoute la clé sans écraser le reste de data (relecture de A).
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: argocd-cm}
+      data:
+        timeout.reconciliation: 60s
+
+  # requests/limits (relecture de A) : sans eux, le scheduler ne compte pas la RAM d'Argo CD
+  # (200 à 500 Mi par pod) et peut surcharger un nœud de 4 Go. Valeurs à ajuster avec kubectl top.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata: {name: argocd-application-controller}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-application-controller
+                resources:
+                  requests: {cpu: 100m, memory: 384Mi}
+                  limits: {cpu: "1", memory: 768Mi}
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: argocd-repo-server}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-repo-server
+                resources:
+                  requests: {cpu: 50m, memory: 192Mi}
+                  limits: {cpu: 500m, memory: 512Mi}
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: argocd-server}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-server
+                resources:
+                  requests: {cpu: 50m, memory: 128Mi}
+                  limits: {cpu: 500m, memory: 256Mi}
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: argocd-redis}
+      spec:
+        template:
+          spec:
+            containers:
+              - name: redis
+                resources:
+                  requests: {cpu: 20m, memory: 64Mi}
+                  limits: {cpu: 200m, memory: 128Mi}

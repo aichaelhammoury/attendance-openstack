@@ -21,3 +21,4 @@ resources:
   - student-service
   - storage-worker
   - sprint05.yaml
+  - face-recognition-service   # T30 (Sprint 06)

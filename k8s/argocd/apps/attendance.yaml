@@ -1,0 +1,35 @@
+# T30 — Application Argo CD : l'état du namespace attendance = k8s/apps/overlays/gitops sur main.
+#   kubectl apply -f k8s/argocd/apps/attendance.yaml
+# Dépôt privé : déclarer d'abord la clé de déploiement (lecture seule), voir docs/t30-recognition-cd.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: attendance
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:aichaelhammoury/attendance-openstack.git
+    targetRevision: main
+    path: k8s/apps/overlays/gitops
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: attendance
+  # Garder 10 versions déployées : « argocd app rollback attendance <ID> » peut y revenir
+  revisionHistoryLimit: 10
+  syncPolicy:
+    automated:
+      prune: true      # une ressource supprimée de Git est supprimée du cluster
+      selfHeal: true   # un changement fait à la main (kubectl edit) est annulé
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}
+  # Les Secrets créés à la main ne sont pas dans Git : Argo CD ne les suit pas et ne les supprime pas.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]   # l'autoscaling de C (Sprint 07) pilote le nombre de réplicas
