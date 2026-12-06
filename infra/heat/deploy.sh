@@ -38,7 +38,7 @@ check() {
   done
   openstack subnet show private-subnet -f value -c id > /dev/null 2>&1 && echo "OK  sous-réseau private-subnet" || { echo "KO  sous-réseau private-subnet"; ok=0; }
   openstack security group show attendance-sg -f value -c id > /dev/null 2>&1 && echo "OK  security group attendance-sg" || { echo "KO  attendance-sg"; ok=0; }
-  openstack keypair show attendance-e -f value -c name > /dev/null 2>&1 && echo "OK  clé attendance-e" || { echo "KO  clé attendance-e (lancer infra/network/setup.sh une fois)"; ok=0; }
+  openstack keypair show "$KEY_NAME" -f value -c name > /dev/null 2>&1 && echo "OK  clé $KEY_NAME" || { echo "KO  clé $KEY_NAME (lancer infra/network/setup.sh une fois)"; ok=0; }
   for f in "$FLAVOR_CP" "$FLAVOR_WORKER"; do
     openstack flavor show "$f" -f value -c ram > /dev/null 2>&1 && echo "OK  flavor $f ($(openstack flavor show "$f" -f value -c ram) Mo)" || { echo "KO  flavor $f absente (choisir avec FLAVOR_CP=... FLAVOR_WORKER=...)"; ok=0; }
   done

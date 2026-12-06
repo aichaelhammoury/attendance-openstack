@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.6
 # Image légère et non-root (T20). Construire depuis ce dossier :
 #   docker build -t attendance-face-recognition-service .
 FROM python:3.12-slim AS base
@@ -7,6 +8,15 @@ WORKDIR /app
 # Dépendances d'abord : couche mise en cache tant que requirements.txt ne change pas
 COPY requirements.txt .
 RUN pip install -r requirements.txt
+
+# Modèles ONNX de T08 (YuNet MIT, SFace Apache 2.0) intégrés à l'image (T30) : le pod est sans état,
+# il démarre sur n'importe quel nœud et se réplique sans volume partagé. Empreintes vérifiées au build.
+ADD --checksum=sha256:8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4 \
+    https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx /models/
+ADD --checksum=sha256:0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79 \
+    https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx /models/
+RUN chmod 0444 /models/*.onnx
+ENV FACE_MODELS_DIR=/models
 
 COPY app ./app
 

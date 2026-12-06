@@ -33,6 +33,7 @@ jobs:
           - face-recognition-service
           - attendance-service
           - notification-service
+          - storage-worker
     defaults:
       run:
         working-directory: services/${{ matrix.service }}
@@ -214,8 +215,63 @@ jobs:
           for f in *.env.example; do cp "$f" "${f%.example}"; done
           echo factice > jwt-private.pem
           kubectl kustomize .. > /tmp/devstack.yaml
+      # T30 : overlay lu par Argo CD (sans secret) et installation d'Argo CD (version figée)
+      - name: Rendu de l'overlay gitops et d'Argo CD
+        run: |
+          kubectl kustomize k8s/apps/overlays/gitops > /tmp/gitops.yaml
+          ! grep -q '^kind: Secret' /tmp/gitops.yaml || { echo "Un Secret dans l'overlay gitops : interdit"; exit 1; }
+          kubectl kustomize k8s/argocd/install > /dev/null
+      # Les CRD (Traefik Middleware, IngressRoute…) ne sont pas dans le schéma Kubernetes de base :
+      # leurs schémas viennent du catalogue communautaire datreeio/CRDs-catalog, figé sur un commit
+      # (CI reproductible ; suggestion de A dans la relecture de #46).
       - name: Validation du schéma (kubeconform)
-        run: kubeconform -strict -summary /tmp/base.yaml /tmp/devstack.yaml
+        env:
+          CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/b47880ea17febcd167ee477066b2dee882a5c37a/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+        run: >-
+          kubeconform -strict -summary
+          -schema-location default
+          -schema-location "$CRD_SCHEMAS"
+          /tmp/base.yaml /tmp/devstack.yaml /tmp/gitops.yaml k8s/argocd/apps/
+
+  # T30 (Sprint 06) — Déploiement continu. Le cluster DevStack n'est pas joignable depuis GitHub :
+  # ce job ne déploie pas, il écrit dans Git les tags des images qui viennent d'être publiées.
+  # Argo CD (dans le cluster) voit le commit et déploie. Retour arrière : git revert de ce commit.
+  deploy-tags:
+    name: "Déploiement : tags d'image"
+    needs: [ci-ok]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: deploy-tags
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Écrire sha-<commit> dans k8s/apps/overlays/gitops
+        run: |
+          TAG="sha-${GITHUB_SHA::7}"   # même format que docker/metadata-action (type=sha,format=short)
+          cd k8s/apps/overlays/gitops
+          for image in $(grep -oE 'ghcr.io/[^ ]+/attendance-[a-z-]+' kustomization.yaml); do
+            service="${image##*/attendance-}"
+            # Seulement les images construites par ce run (le service existe sur main)
+            if [ -f "$GITHUB_WORKSPACE/services/$service/Dockerfile" ]; then
+              yq -i "(.images[] | select(.name == \"$image\")).newTag = \"$TAG\"" kustomization.yaml
+            fi
+          done
+          git diff --stat
+      - name: Commit (sans relancer la CI)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/apps/overlays/gitops/kustomization.yaml
+          git diff --cached --quiet && { echo "Rien à changer"; exit 0; }
+          git commit -m "deploy: images sha-${GITHUB_SHA::7} [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
 
   ci-ok:
     name: ci-ok

@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: string; body?: unknown; auth?: boolean };
+type Options = { method?: string; body?: unknown; auth?: boolean; headers?: Record<string, string> };
 
 let onSessionExpired: () => void = () => {};
 /** Appelé quand le refresh échoue : l'application renvoie vers la page de connexion. */
@@ -18,15 +18,17 @@ export function setSessionExpiredHandler(fn: () => void): void {
   onSessionExpired = fn;
 }
 
-async function send(path: string, { method = 'GET', body, auth = true }: Options): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+async function send(path: string, { method = 'GET', body, auth = true, headers: extra }: Options): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...extra };
+  // FormData (upload de photo) : le navigateur pose lui-même Content-Type avec la frontière multipart
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   const access = tokens.getAccess();
   if (auth && access) headers.Authorization = `Bearer ${access}`;
   return fetch(BASE + path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     credentials: 'same-origin',
   });
 }
@@ -63,7 +65,7 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-/** Requête JSON authentifiée ; sur 401, tente un refresh puis rejoue une fois. */
+/** Requête authentifiée (JSON ou FormData) ; sur 401, tente un refresh puis rejoue une fois. */
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   let res = await send(path, options);
   if (res.status === 401 && options.auth !== false) {

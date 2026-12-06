@@ -199,12 +199,31 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude
 - Prompt : « Fais ma tâche T14 du Sprint 03 : vérifier les topics dans le Kafka du docker-compose, écrire des scripts Python producteur/consommateur pour chaque topic, tester les cas difficiles (photo de 8 Mo, doublon, message invalide) et préparer les manifests Strimzi (1 broker KRaft, un KafkaTopic par topic). »
 - Utilisation : scripts/kafka (produce, consume, run_tests), k8s/kafka (namespace, Kafka, 7 KafkaTopic), docs/t14-kafka.md ; 23 tests OK en local.
+
+## T16 – Cluster Kubernetes (k3s)
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T16 (rôle A) : vérifier si Magnum est
+  disponible, sinon installer k3s sur les 3 VM créées par Heat, joindre les
+  2 workers, garder Traefik et local-path, vérifier avec kubectl get nodes,
+  partager le kubeconfig de façon sécurisée avec E ; bonus : storage class
+  Cinder (CSI). »
+- Utilisation : commandes de vérification (Magnum, stack Heat), installation
+  de k3s (server + agents), vérification du cluster, partage du kubeconfig.
 ## Sprint 04 — T20 · Docker et CI (E)
 - Date : 2026-11-28 / 2026-11-29
 - Outil : Claude
 - Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
 - Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
 
+## T21 – Storage worker (photo.uploaded → Swift → class_photos → photo.stored)
+- Date : 2026-11-30
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T21 (rôle A) : storage worker qui consomme photo.uploaded, envoie la photo
+  dans Swift (class-photos) avec X-Delete-After, enregistre la référence dans attendance.class_photos et publie
+  photo.stored, en respectant les schémas T09, l'idempotence et le modèle de service de T20. »
+- Utilisation : code du worker (services/storage-worker), tests unitaires, test Swift sur DevStack, Dockerfile,
+  manifests Kubernetes, documentation docs/t21-storage-worker.md.
 ## T06 – Redémarrage : identité OVN et cluster k3s
 - Date : 2026-12-04
 - Outil : Claude
@@ -220,6 +239,11 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Utilisation : k8s/kafka/10-kafka.yaml et 20-topics.yaml passés en kafka.strimzi.io/v1, annotations retirées, Kafka 4.2.2 ; installation figée sur Strimzi 1.3.1 dans docs/t14-kafka.md ; 9 ressources validées contre les schémas CRD v1.
 - Prompt (04/12) : « Wassima a réparé le cluster, installe Strimzi, Kafka et les topics, puis rejoue les tests. » Utilisation : installation sur le k3s de T16, 23/23 tests OK depuis un pod, résultats dans docs/t14-kafka.md.
 
+## Sprint 05 — T24 · Upload de photo (D)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « On passe au Sprint 05 : fais ma tâche T24. Page d'upload (fichier ou appareil photo du téléphone avec <input capture>), API d'upload qui vérifie le token, le type et la taille puis publie photo.uploaded avec l'ID de séance, et affichage de l'état à l'enseignant. »
+- Utilisation : services/attendance-service (POST/GET /sessions/{id}/photos, guard.py de T17, transaction class_photos + Kafka, Idempotency-Key, 28 tests + scripts/e2e_upload.py), services/web (UploadPage, compression, API simulée, 8 tests), docs/t24-upload.md.
 ## Sprint 05 — T25 · Manifests Kubernetes (E)
 - Date : 2026-12-04
 - Outil : Claude Code
@@ -227,6 +251,16 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Suite : « Personne n'a la tâche d'installer PostgreSQL sur le cluster : fais-le dans T25. » → StatefulSet pgvector, Job Flyway (migrations T12 sans seed), rôle attendance_app.
 - Utilisation : k8s/apps (base + overlay devstack, postgres, secretGenerator depuis des fichiers locaux ignorés par Git), job CI k8s-manifests (kustomize + kubeconform), docs/t25-k8s-manifests.md. Rendu vérifié en local avec kubectl kustomize ; déploiement sur le k3s à faire par E.
 
+## T30 — Déploiement de la reconnaissance et CD (Sprint 06, E)
+- Date : 2026-12-06
+- Outil : Claude (Claude Code)
+- Prompt : « Je suis E, voici le Sprint 06 » (énoncé collé) : Deployment Kubernetes du service de reconnaissance avec requests et limits CPU/mémoire d'après la RAM mesurée ; CD avec Argo CD dans le cluster (DevStack non joignable depuis Internet) ; vérifier un rollback.
+- Réponse utilisée : `k8s/apps/base/face-recognition-service/` (ressources d'après docs/t08-benchmark.md), modèles ONNX intégrés à l'image avec vérification SHA-256, `k8s/argocd/` (Argo CD v3.6.4 + Application), overlay `k8s/apps/overlays/gitops` sans secret, `infra/argocd/create-secrets.sh`, job CI `deploy-tags` (tags sha-<commit> écrits dans Git), procédure de rollback par `git revert` dans docs/t30-recognition-cd.md. Manifests validés en local (kustomize + kubeconform, 37 ressources valides). Installation sur le cluster et test du rollback à faire par E.
+## Sprint 06 — T29 · Service de notification (D)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Commence ma tâche T29 du Sprint 06 : consommer notification.send et attendance.generated, envoyer un e-mail (SMTP, Mailtrap) à l'enseignant quand la liste est prête, et le bonus d'alerte pour les étudiants absents plusieurs fois. »
+- Utilisation : services/notification-service (boucle Kafka, modèles d'e-mails, SMTP, historique, API REST et relance, 53 tests, scripts/e2e_notification.py 13/13), migration V6 (adresse gardée jusqu'à l'envoi), docs/t29-notification.md.
 ## Sprint 05 — Outil de test Kafka pour T28 (D, pour C)
 - Date : 2026-12-04
 - Outil : Claude
