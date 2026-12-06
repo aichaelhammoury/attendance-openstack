@@ -273,3 +273,9 @@ Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'
 unique (/api/auth, /api/students, /api/upload…), certificat TLS sur l'ingress (autorité de certification
 auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; bonus cert-manager. »
 - Utilisation : Ingress Traefik (k8s/apps/base/ingress), CA et certificat créés avec openssl (clés privées hors Git, Secret attendance-tls créé à la main), redirection HTTP → HTTPS (301/308), tests curl gardés comme preuve ; docs/t26-ingress-tls.md. Bonus cert-manager non fait.
+
+## Sprint 06 — T30 · Test du retour arrière (E)
+- Date : 2026-12-06
+- Outil : Claude Code
+- Prompt : « fais le test de rollback »
+- Utilisation : version cassée (tag inexistant) puis `git revert` sur l'overlay gitops, commits `[skip ci]` ; temps mesurés avec kubectl et notés dans docs/t30-recognition-cd.md §4.
