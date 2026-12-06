@@ -221,10 +221,16 @@ jobs:
           ! grep -q '^kind: Secret' /tmp/gitops.yaml || { echo "Un Secret dans l'overlay gitops : interdit"; exit 1; }
           kubectl kustomize k8s/argocd/install > /dev/null
       # Les CRD (Traefik Middleware, IngressRoute…) ne sont pas dans le schéma Kubernetes de base :
-      # leurs schémas viennent du catalogue communautaire datreeio/CRDs-catalog.
+      # leurs schémas viennent du catalogue communautaire datreeio/CRDs-catalog, figé sur un commit
+      # (CI reproductible ; suggestion de A dans la relecture de #46).
       - name: Validation du schéma (kubeconform)
-        run: |
-          kubeconform -strict -summary             -schema-location default             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'             /tmp/base.yaml /tmp/devstack.yaml /tmp/gitops.yaml k8s/argocd/apps/
+        env:
+          CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/b47880ea17febcd167ee477066b2dee882a5c37a/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+        run: >-
+          kubeconform -strict -summary
+          -schema-location default
+          -schema-location "$CRD_SCHEMAS"
+          /tmp/base.yaml /tmp/devstack.yaml /tmp/gitops.yaml k8s/argocd/apps/
 
   # T30 (Sprint 06) — Déploiement continu. Le cluster DevStack n'est pas joignable depuis GitHub :
   # ce job ne déploie pas, il écrit dans Git les tags des images qui viennent d'être publiées.
