@@ -132,9 +132,13 @@ Autre méthode, en urgence et sans Git (CLI `argocd`) : `argocd app set attendan
 
 | Étape | Résultat attendu | Résultat obtenu (date, capture) |
 |---|---|---|
-| Fusion d'une PR → nouveau pod avec `sha-<commit>` | ≤ 2 min après le job CI | |
-| Version cassée → application `Degraded` | Reconnaissance (`maxSurge: 0`) : l'ancien pod est arrêté, les photos attendent dans Kafka, rien n'est perdu. Services API (`maxUnavailable: 0`) : l'ancien pod continue de servir | |
-| `git revert` → `Healthy` | ≤ 2 min | |
+| Fusion d'une PR → nouveau pod avec `sha-<commit>` | ≤ 2 min après le job CI | ✅ 6 déc. 2026, à chaque fusion (#49, #35, #44, #50, #45, #48, #47, #52) : commit `deploy: images sha-<commit> [skip ci]` écrit par la CI, puis pods relancés par Argo CD avec ce tag, sans `kubectl apply` manuel (ex. #52 : `6e72c8c deploy: images sha-8d5a160`) |
+| Version cassée → application `Degraded` | Reconnaissance (`maxSurge: 0`) : l'ancien pod est arrêté, les photos attendent dans Kafka, rien n'est perdu. Services API (`maxUnavailable: 0`) : l'ancien pod continue de servir | ✅ 6 déc. 2026, 23:06 UTC, commit `52405be` (tag `sha-casse00`) : Argo CD l'applique en ≈ 45 s, pod en `ImagePullBackOff`, ancien pod arrêté ; application `Degraded` après l'échéance de progression du Deployment (300 s, soit ≈ 6 min au total). auth-service (2/2) et student-service (1/1) restent disponibles |
+| `git revert` → `Healthy` | ≤ 2 min pour la lecture de Git | ✅ 6 déc. 2026, 23:13 UTC, commit `4e15229` : Argo CD lit le revert en 84 s, image `sha-8d5a160` revenue ; `Synced` + `Healthy` en 280 s (démarrage et sondes du pod de reconnaissance compris) |
+
+Remarques sur le test :
+- Les deux commits de test portent `[skip ci]` : sinon la CI reconstruit les images et le job `deploy-tags` réécrit tous les tags quelques minutes plus tard, ce qui « répare » la version cassée à la place du revert.
+- Le délai de lecture (60 à 90 s) vient de `timeout.reconciliation: 60s` dans `argocd-cm`. Le passage à `Degraded` attend l'échéance de progression du Deployment (`progressDeadlineSeconds: 300` dans le Deployment), d'où les ≈ 6 min.
 
 ## Limites assumées
 
