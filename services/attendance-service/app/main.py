@@ -6,11 +6,16 @@ Contrat : docs/T04-microservices/openapi/attendance-service.yaml
   POST /api/attendance/sessions                        (teacher du module) → 201
   POST /api/attendance/sessions/{session_id}/photos   (teacher de la séance) → 202 + photo.uploaded
   GET  /api/attendance/sessions/{session_id}/photos   (teacher de la séance ou admin)
-Les autres routes (séances, présences, export) arrivent avec T27, T32 et T34.
+  GET  /api/attendance/sessions/{session_id}/recognized (teacher de la séance ou admin) — T27
+Consommateur Kafka faces.recognized (T27, app/worker.py) lancé au démarrage si CONSUMER_ENABLED=true.
+Les autres routes (présences, export) arrivent avec T32 et T34.
 """
 
+import logging
 import os
+import threading
 import uuid
+from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, File, Header, UploadFile
@@ -21,8 +26,11 @@ from app.events import KafkaPublisher, Publisher, PublishError, photo_uploaded_h
 from app.guard import Credentials, JwksKeySource, JwtGuard, Principal
 from app.photos import read_photo
 from app.problems import ProblemError, install_problem_handlers
+from app.recognition import PostgresRecognitionStore, RecognitionStore
 from app.repository import PhotoLimitReached, PostgresRepository, Repository, SessionNotFound
 from app.sessions import SessionCreate, create_session, list_sessions
+from app.worker import Health
+from app.worker import start as start_worker
 
 SERVICE = "attendance-service"
 VERSION = os.getenv("APP_VERSION", "0.1.0")
@@ -31,7 +39,27 @@ PREFIX = "/api/attendance"
 IDEMPOTENCY_NS = uuid.UUID("6f1c3a52-2b8e-4d1e-9a3b-24a7e1f0c901")
 CLOSED_STATUSES = {"READY", "FAILED"}
 
-app = FastAPI(title=SERVICE, version=VERSION)
+health = Health()
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    settings = get_settings()
+    stop = threading.Event()
+    if settings.consumer_enabled:
+        logging.basicConfig(level=logging.INFO)
+        store = PostgresRecognitionStore(settings.database_url)
+        health.thread = threading.Thread(
+            target=start_worker, args=(settings, store, stop, health), name="faces-recognized", daemon=True
+        )
+        health.thread.start()
+    yield
+    stop.set()
+    if health.thread is not None:
+        health.thread.join(timeout=5)
+
+
+app = FastAPI(title=SERVICE, version=VERSION, lifespan=lifespan)
 install_problem_handlers(app)
 
 
@@ -42,6 +70,7 @@ class _Lazy:
     guard: JwtGuard | None = None
     repo: Repository | None = None
     publisher: Publisher | None = None
+    recognition: RecognitionStore | None = None
 
 
 def get_guard() -> JwtGuard:
@@ -64,6 +93,12 @@ def get_publisher() -> Publisher:
     return _Lazy.publisher
 
 
+def get_recognition_store() -> RecognitionStore:
+    if _Lazy.recognition is None:
+        _Lazy.recognition = PostgresRecognitionStore(get_settings().database_url)
+    return _Lazy.recognition
+
+
 def current_user(credentials: Credentials, guard: Annotated[JwtGuard, Depends(get_guard)]) -> Principal:
     """JWT RS256 d'auth-service vérifié localement (guard.py de T17) : 401 si absent, invalide ou expiré."""
     return guard.authenticate(credentials)
@@ -72,6 +107,7 @@ def current_user(credentials: Credentials, guard: Annotated[JwtGuard, Depends(ge
 User = Annotated[Principal, Depends(current_user)]
 Repo = Annotated[Repository, Depends(get_repo)]
 Pub = Annotated[Publisher, Depends(get_publisher)]
+Recognition = Annotated[RecognitionStore, Depends(get_recognition_store)]
 
 
 def _session_for(repo: Repository, session_id: uuid.UUID, user: Principal, allow_admin: bool):
@@ -96,6 +132,7 @@ def ready(repo: Repo, publisher: Pub) -> JSONResponse:
     checks = {
         "postgres": repo.is_ready(),
         "kafka": getattr(publisher, "is_ready", lambda: True)(),
+        "consumer": health.ready(),
     }
     ok = all(checks.values())
     body = {"status": "ok" if ok else "unavailable", "service": SERVICE, "version": VERSION, "checks": checks}
@@ -106,6 +143,13 @@ def ready(repo: Repo, publisher: Pub) -> JSONResponse:
 def list_photos(session_id: uuid.UUID, user: User, repo: Repo) -> list[dict[str, Any]]:
     _session_for(repo, session_id, user, allow_admin=True)
     return repo.list_photos(str(session_id))
+
+
+@app.get(PREFIX + "/sessions/{session_id}/recognized")
+def recognized(session_id: uuid.UUID, user: User, repo: Repo, store: Recognition) -> dict[str, Any]:
+    """IDs reconnus et meilleure confiance par étudiant, avant la comparaison P/A (T27, RecognizedSummary)."""
+    _session_for(repo, session_id, user, allow_admin=True)
+    return store.summary(str(session_id))
 
 
 @app.post(PREFIX + "/sessions/{session_id}/photos", status_code=202)
