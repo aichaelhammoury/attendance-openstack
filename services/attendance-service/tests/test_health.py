@@ -10,7 +10,7 @@ def test_live(client):
 def test_ready(client):
     r = client.get("/health/ready")
     assert r.status_code == 200
-    assert r.json()["checks"] == {"postgres": True, "kafka": True}
+    assert r.json()["checks"] == {"postgres": True, "kafka": True, "consumer": True}
 
 
 def test_not_ready_without_kafka(client, publisher):

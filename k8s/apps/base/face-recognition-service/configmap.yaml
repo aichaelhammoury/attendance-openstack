@@ -18,4 +18,8 @@ data:
   OS_REGION_NAME: "RegionOne"
   FACE_MODELS_DIR: "/models"        # modèles intégrés à l'image (Dockerfile)
   OMP_NUM_THREADS: "1"              # mesure T08 sur un thread : CPU prévisible, pas de surallocation
-  TMPDIR: "/tmp"                    # seul dossier inscriptible, vidé après chaque photo (T28 point 6)
+  TMPDIR: "/tmp"                    # seul dossier inscriptible ; T28 n'y écrit rien (photo en mémoire)
+  # Seuils T28 (C) : sans FACE_SIMILARITY_THRESHOLD le worker refuse de démarrer (/health/ready en 503).
+  FACE_SIMILARITY_THRESHOLD: "0.363"  # cosinus SFace, réglage initial T08 ; à ajuster en T33
+  FACE_MIN_SIZE: "20"                 # px, configuration A de T23
+  FACE_DETECTION_THRESHOLD: "0.6"     # confiance YuNet, configuration A de T23

@@ -5,3 +5,4 @@ httpx==0.28.1
 pyjwt[crypto]==2.10.1
 psycopg[binary]==3.2.3
 confluent-kafka==2.16.2
+jsonschema==4.26.0

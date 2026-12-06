@@ -1,0 +1,3 @@
+-r requirements-t08.txt
+openstacksdk>=4,<5
+psycopg[binary]>=3.2,<4
