@@ -20,3 +20,4 @@ resources:
   - auth-service
   - student-service
   - storage-worker
+  - face-recognition-service   # T30 (Sprint 06)

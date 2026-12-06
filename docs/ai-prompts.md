@@ -242,3 +242,9 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Je suis E, je veux faire le sprint 5 » (guide des sprints collé). Reformulé : « Fais ma tâche T25 : Deployment, Service et ConfigMap pour auth-service, student-service et storage-worker avec Kustomize ; identifiants dans des Secrets Kubernetes (mot de passe DB, utilisateur Swift, utilisateur de service Keystone) ; probes liveness et readiness sur chaque service. »
 - Suite : « Personne n'a la tâche d'installer PostgreSQL sur le cluster : fais-le dans T25. » → StatefulSet pgvector, Job Flyway (migrations T12 sans seed), rôle attendance_app.
 - Utilisation : k8s/apps (base + overlay devstack, postgres, secretGenerator depuis des fichiers locaux ignorés par Git), job CI k8s-manifests (kustomize + kubeconform), docs/t25-k8s-manifests.md. Rendu vérifié en local avec kubectl kustomize ; déploiement sur le k3s à faire par E.
+
+## T30 — Déploiement de la reconnaissance et CD (Sprint 06, E)
+- Date : 2026-12-06
+- Outil : Claude (Claude Code)
+- Prompt : « Je suis E, voici le Sprint 06 » (énoncé collé) : Deployment Kubernetes du service de reconnaissance avec requests et limits CPU/mémoire d'après la RAM mesurée ; CD avec Argo CD dans le cluster (DevStack non joignable depuis Internet) ; vérifier un rollback.
+- Réponse utilisée : `k8s/apps/base/face-recognition-service/` (ressources d'après docs/t08-benchmark.md), modèles ONNX intégrés à l'image avec vérification SHA-256, `k8s/argocd/` (Argo CD v3.6.4 + Application), overlay `k8s/apps/overlays/gitops` sans secret, `infra/argocd/create-secrets.sh`, job CI `deploy-tags` (tags sha-<commit> écrits dans Git), procédure de rollback par `git revert` dans docs/t30-recognition-cd.md. Manifests validés en local (kustomize + kubeconform, 37 ressources valides). Installation sur le cluster et test du rollback à faire par E.
