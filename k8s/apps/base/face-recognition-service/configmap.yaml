@@ -1,0 +1,21 @@
+# T30 (Sprint 06) — Configuration non secrète du service de reconnaissance (T28, C).
+# Les noms de variables reprennent ceux de app/reference_worker.py (PR #48) et du storage-worker (T21).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: face-recognition-service-config
+  labels: {app.kubernetes.io/name: face-recognition-service}
+data:
+  KAFKA_BOOTSTRAP: "attendance-kafka-bootstrap.kafka.svc:9092"
+  KAFKA_GROUP_ID: "face-recognition-service"
+  KAFKA_TOPIC_IN: "photo.stored"
+  KAFKA_TOPIC_OUT: "faces.recognized"
+  SWIFT_CONTAINER: "class-photos"
+  OS_USERNAME: "svc-recognition"
+  OS_PROJECT_NAME: "admin"          # compte Swift où Terraform a créé les conteneurs (T11)
+  OS_USER_DOMAIN_NAME: "Default"
+  OS_PROJECT_DOMAIN_NAME: "Default"
+  OS_REGION_NAME: "RegionOne"
+  FACE_MODELS_DIR: "/models"        # modèles intégrés à l'image (Dockerfile)
+  OMP_NUM_THREADS: "1"              # mesure T08 sur un thread : CPU prévisible, pas de surallocation
+  TMPDIR: "/tmp"                    # seul dossier inscriptible, vidé après chaque photo (T28 point 6)

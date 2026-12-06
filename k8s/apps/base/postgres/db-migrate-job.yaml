@@ -1,0 +1,61 @@
+# Crée ou met à jour les tables avec les migrations Flyway de T12 (sans données de test),
+# (V3 crée le rôle storage_worker), puis le rôle applicatif attendance_app (callback afterMigrate). Relançable sans risque.
+# Un Job ne peut pas être modifié : le supprimer avant de réappliquer si les migrations ont changé
+#   kubectl -n attendance delete job db-migrate --ignore-not-found
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+  labels: {app.kubernetes.io/name: db-migrate, app.kubernetes.io/component: database}
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 3600   # le Job réussi disparaît au bout d'1 h (journaux lisibles d'ici là)
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: db-migrate, app.kubernetes.io/component: database}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: flyway
+          image: flyway/flyway:11.3.0     # même version que le docker-compose local (T12)
+          imagePullPolicy: IfNotPresent
+          args: ["migrate"]
+          env:
+            - {name: FLYWAY_URL, value: "jdbc:postgresql://postgres:5432/attendance"}
+            - {name: FLYWAY_USER, value: "attendance"}
+            - name: FLYWAY_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secrets, key: POSTGRES_PASSWORD}}
+            # Migrations seulement : jamais le dossier seed/ sur le cluster
+            - {name: FLYWAY_LOCATIONS, value: "filesystem:/flyway/migrations,filesystem:/flyway/callbacks"}
+            - {name: FLYWAY_DEFAULT_SCHEMA, value: "public"}
+            - {name: FLYWAY_CONNECT_RETRIES, value: "30"}   # attend que PostgreSQL soit prêt
+            - name: FLYWAY_PLACEHOLDERS_APP_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secrets, key: APP_PASSWORD}}
+            # Rôle storage_worker (migration V3 de B) : Flyway refuse de démarrer sans cette valeur
+            - name: FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secrets, key: STORAGE_WORKER_PASSWORD}}
+            - {name: HOME, value: /tmp}
+          volumeMounts:
+            - {name: migrations, mountPath: /flyway/migrations, readOnly: true}
+            - {name: callbacks, mountPath: /flyway/callbacks, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+      volumes:
+        - name: migrations
+          configMap: {name: db-migrations}
+        - name: callbacks
+          configMap: {name: db-callbacks}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}

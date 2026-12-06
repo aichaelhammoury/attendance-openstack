@@ -1,0 +1,5 @@
+# Fichiers locaux de l'interface web
+.env.local
+.env.*.local
+*.tsbuildinfo
+coverage/

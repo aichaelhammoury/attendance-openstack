@@ -1,0 +1,288 @@
+# T20 (Sprint 04) — Intégration continue : lint → tests → build de l'image → push vers GHCR.
+# - Sur une pull request : tout est vérifié, les images sont construites mais PAS publiées.
+# - Sur main : les images sont publiées dans ghcr.io/<propriétaire>/attendance-<service>.
+# Le job « ci-ok » résume tout : c'est lui que la protection de main exige (voir docs/ci-docker.md).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - auth-service
+          - student-service
+          - face-recognition-service
+          - attendance-service
+          - notification-service
+          - storage-worker
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/${{ matrix.service }}/requirements*.txt
+
+      - name: Dépendances
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: |
+          ruff check --config ../ruff.toml .
+          ruff format --config ../ruff.toml --check .
+
+      - name: Tests unitaires (pytest)
+        run: pytest -q
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Connexion à GHCR (main seulement)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/attendance-${{ matrix.service }}
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build (et push sur main)
+        uses: docker/build-push-action@v6
+        with:
+          context: services/${{ matrix.service }}
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        working-directory: services/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: services/web/package-lock.json
+
+      - name: Dépendances
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint (TypeScript)
+        run: npm run lint
+
+      - name: Tests unitaires (vitest)
+        run: npm test
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Connexion à GHCR (main seulement)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/attendance-web
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build (et push sur main)
+        uses: docker/build-push-action@v6
+        with:
+          context: services/web
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  sprint04-demo:
+    name: Photo vers CSV
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POSTGRES_PASSWORD: local-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/kafka/requirements.txt
+      - name: Installer le client Kafka
+        run: pip install -r scripts/kafka/requirements.txt
+      - name: Démarrer Kafka et Swift
+        run: |
+          docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 180 kafka swift
+          docker compose -f docker-compose.dev.yml run --rm --no-deps kafka-init
+      - name: Vérifier le CSV
+        run: |
+          python scripts/kafka/demo_sprint04.py
+          python - <<'PY'
+          import csv
+          with open('data/sprint04-attendance.csv', newline='', encoding='utf-8') as file:
+              rows = list(csv.DictReader(file))
+          assert sorted(row['status'] for row in rows) == ['A', 'P'], rows
+          assert len({row['student_id'] for row in rows}) == 2, rows
+          assert len({row['session_id'] for row in rows}) == 1, rows
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sprint04-attendance
+          path: data/sprint04-attendance.csv
+          if-no-files-found: error
+      - name: Lire les logs en cas d'échec
+        if: failure()
+        run: docker compose -f docker-compose.dev.yml logs --no-color
+      - name: Arrêter l'environnement de test
+        if: always()
+        run: docker compose -f docker-compose.dev.yml down -v
+
+  # T25 (Sprint 05) : les manifests Kustomize se construisent et respectent le schéma Kubernetes.
+  k8s-manifests:
+    name: Manifests Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KUBECONFORM_VERSION: v0.6.7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer kubeconform
+        run: |
+          curl -sSfL -o /tmp/kc.tgz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          tar -xzf /tmp/kc.tgz -C /tmp kubeconform && sudo mv /tmp/kubeconform /usr/local/bin/
+      - name: Aucun vrai secret commité
+        run: |
+          leaked=$(git ls-files k8s/apps/overlays/devstack/secrets | grep -v -e '\.example$' -e '/\.gitignore$' || true)
+          test -z "$leaked" || { echo "Secrets versionnés : $leaked"; exit 1; }
+      - name: Toutes les migrations Flyway sont publiées sur le cluster
+        run: |
+          missing=0
+          for f in infra/db/migrations/*.sql; do
+            grep -qF -- "- ${f#infra/db/}" infra/db/kustomization.yaml || { echo "Absente de infra/db/kustomization.yaml : $f"; missing=1; }
+          done
+          exit $missing
+      - name: Rendu de la base
+        run: kubectl kustomize k8s/apps/base > /tmp/base.yaml
+      - name: Rendu de l'overlay devstack (secrets factices tirés des .example)
+        working-directory: k8s/apps/overlays/devstack/secrets
+        run: |
+          for f in *.env.example; do cp "$f" "${f%.example}"; done
+          echo factice > jwt-private.pem
+          kubectl kustomize .. > /tmp/devstack.yaml
+      # T30 : overlay lu par Argo CD (sans secret) et installation d'Argo CD (version figée)
+      - name: Rendu de l'overlay gitops et d'Argo CD
+        run: |
+          kubectl kustomize k8s/apps/overlays/gitops > /tmp/gitops.yaml
+          ! grep -q '^kind: Secret' /tmp/gitops.yaml || { echo "Un Secret dans l'overlay gitops : interdit"; exit 1; }
+          kubectl kustomize k8s/argocd/install > /dev/null
+      # Les CRD (Traefik Middleware, IngressRoute…) ne sont pas dans le schéma Kubernetes de base :
+      # leurs schémas viennent du catalogue communautaire datreeio/CRDs-catalog, figé sur un commit
+      # (CI reproductible ; suggestion de A dans la relecture de #46).
+      - name: Validation du schéma (kubeconform)
+        env:
+          CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/b47880ea17febcd167ee477066b2dee882a5c37a/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+        run: >-
+          kubeconform -strict -summary
+          -schema-location default
+          -schema-location "$CRD_SCHEMAS"
+          /tmp/base.yaml /tmp/devstack.yaml /tmp/gitops.yaml k8s/argocd/apps/
+
+  # T30 (Sprint 06) — Déploiement continu. Le cluster DevStack n'est pas joignable depuis GitHub :
+  # ce job ne déploie pas, il écrit dans Git les tags des images qui viennent d'être publiées.
+  # Argo CD (dans le cluster) voit le commit et déploie. Retour arrière : git revert de ce commit.
+  deploy-tags:
+    name: "Déploiement : tags d'image"
+    needs: [ci-ok]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: deploy-tags
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Écrire sha-<commit> dans k8s/apps/overlays/gitops
+        run: |
+          TAG="sha-${GITHUB_SHA::7}"   # même format que docker/metadata-action (type=sha,format=short)
+          cd k8s/apps/overlays/gitops
+          for image in $(grep -oE 'ghcr.io/[^ ]+/attendance-[a-z-]+' kustomization.yaml); do
+            service="${image##*/attendance-}"
+            # Seulement les images construites par ce run (le service existe sur main)
+            if [ -f "$GITHUB_WORKSPACE/services/$service/Dockerfile" ]; then
+              yq -i "(.images[] | select(.name == \"$image\")).newTag = \"$TAG\"" kustomization.yaml
+            fi
+          done
+          git diff --stat
+      - name: Commit (sans relancer la CI)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/apps/overlays/gitops/kustomization.yaml
+          git diff --cached --quiet && { echo "Rien à changer"; exit 0; }
+          git commit -m "deploy: images sha-${GITHUB_SHA::7} [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [python, web, sprint04-demo, k8s-manifests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tous les jobs sont verts ?
+        run: |
+          echo "python=${{ needs.python.result }} web=${{ needs.web.result }} demo=${{ needs.sprint04-demo.result }} k8s=${{ needs.k8s-manifests.result }}"
+          test "${{ needs.python.result }}" = success &&
+          test "${{ needs.web.result }}" = success &&
+          test "${{ needs.sprint04-demo.result }}" = success &&
+          test "${{ needs.k8s-manifests.result }}" = success

@@ -1,0 +1,101 @@
+# T14 (Sprint 03) : les 7 topics de T09 (docs/kafka-topics.md), créés par le Topic Operator de Strimzi.
+# Les ressources Kubernetes sont nommées avec des tirets (photo-uploaded) ;
+# le vrai nom du topic Kafka, avec des points, est dans spec.topicName.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: photo-uploaded
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: attendance
+spec:
+  topicName: photo.uploaded
+  partitions: 3
+  replicas: 1
+  config:
+    max.message.bytes: 10485760   # l'image est dans le message (8 Mo max)
+    retention.ms: 3600000         # 1 h : donnée biométrique, ne doit pas rester dans Kafka
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: photo-stored
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: attendance
+spec:
+  topicName: photo.stored
+  partitions: 6                   # jusqu'à 5 pods de reconnaissance (T38)
+  replicas: 1
+  config:
+    retention.ms: 604800000       # 7 jours
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: faces-recognized
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: attendance
+spec:
+  topicName: faces.recognized
+  partitions: 3
+  replicas: 1
+  config:
+    retention.ms: 604800000
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: attendance-generated
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: attendance
+spec:
+  topicName: attendance.generated
+  partitions: 3
+  replicas: 1
+  config:
+    retention.ms: 604800000
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: notification-send
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: attendance
+spec:
+  topicName: notification.send
+  partitions: 3
+  replicas: 1
+  config:
+    retention.ms: 604800000
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: reference-photo-uploaded
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: attendance
+spec:
+  topicName: reference.photo.uploaded
+  partitions: 3
+  replicas: 1
+  config:
+    retention.ms: 604800000
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: biometrics-erased
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: attendance
+spec:
+  topicName: biometrics.erased
+  partitions: 3
+  replicas: 1
+  config:
+    retention.ms: 604800000

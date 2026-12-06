@@ -1,0 +1,22 @@
+# Réglages non secrets d'auth-service (T17, voir services/auth-service/.env.example).
+# KEYSTONE_URL est surchargé par l'overlay (adresse de DevStack propre à l'environnement).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-service-config
+data:
+  KEYSTONE_URL: "http://keystone.invalid/identity"
+  KEYSTONE_PROJECT: "attendance"
+  KEYSTONE_PROJECT_DOMAIN: "Default"
+  KEYSTONE_USER_DOMAIN: "Default"
+  KEYSTONE_TIMEOUT: "5"
+  ROLE_MAP: "teacher=teacher,attendance-admin=admin,swift-service=service"
+  JWT_ISSUER: "attendance-auth-service"
+  # Clé privée montée depuis le Secret auth-service-jwt (voir deployment.yaml).
+  # Obligatoire avec plusieurs réplicas : sinon chaque pod signe avec sa propre clé temporaire.
+  JWT_PRIVATE_KEY_FILE: "/var/run/secrets/attendance/jwt/jwt-private.pem"
+  ACCESS_TOKEN_TTL: "900"
+  REFRESH_TOKEN_TTL: "28800"
+  LOGIN_RATE_LIMIT: "5"
+  LOGIN_RATE_WINDOW: "60"
+  LOG_LEVEL: "INFO"

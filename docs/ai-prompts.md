@@ -1,1 +1,263 @@
 # Prompts IA utilises (deploiement, Terraform, Swift) 
+## T07 – IAM Keystone
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « [apres avoir finir mon sprint 1 autant que personne B , fesons ensemble le sprint 2 en respectant de pousser sur github et la clarté , donner moi tout a suivre je veus la faire à main B – IAM Keystone (T07) — Obligatoire
+
+1. Créer le projet attendance.
+2. Créer les utilisateurs A–E, les rôles teacher et admin, et des utilisateurs de service (svc-storage, svc-recognition…).
+3. Attribuer les rôles au moindre privilège ; tester avec `openstack token issue` pour chaque utilisateur.
+4. Écrire un tableau : qui peut faire quoi.
+
+C – Choisir le modèle (T08) — Obligatoire
+
+1. Réunir 10 à 20 photos d'essai (membres de l'équipe, avec consentement).
+2. Tester les 3 modèles : précision, temps par photo sur CPU, mémoire.
+3. Retenir un modèle de détection + un modèle d'embedding ; rédiger le tableau comparatif pour le rapport. Noter la RAM du modèle : elle fixe les limites des pods.
+
+D – Topics et événements Kafka (T09) — Obligatoire
+
+1. Définir les topics : photo.uploaded, photo.stored, faces.recognized, attendance.generated, notification.send.
+2. Écrire un schéma JSON par événement (ex. photo.stored = session_id, swift_container, object_name, uploaded_by, timestamp).
+3. (corrigé) Partitions : 6 pour photo.stored (au moins autant que le maximum de pods de reconnaissance, 5) et 3 pour les autres. Clé de message : session_id, pour garder l'ordre par séance.] »
+- Utilisation : scripts de création Keystone, tests de moindre privilège, tableau des droits.
+
+## T07 – IAM Keystone (améliorations après revue)
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Applique sur la branche T07 de Wassima toutes les améliorations de la revue (enforce_new_defaults, tests de moindre privilège, exit 1, mots de passe hors ligne de commande) et garde les points solides de la PR #6. Rester dans le périmètre du Sprint 02 (Swift/ACL = Sprint 03). »
+- Utilisation : scripts t07-keystone.sh / t07-tests.sh et documentation t07-iam-keystone.md.
+## T01 – Besoins, hôte et architecture v1
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T01 (rôle A) : lister les services
+  OpenStack exigés (Keystone, Nova, Neutron, Glance, Swift, Heat), vérifier
+  que l'hôte DevStack respecte les exigences (8 vCPU, 32 Go de RAM, 150 Go
+  de disque, version d'Ubuntu supportée), vérifier la virtualisation
+  imbriquée, établir un budget RAM et dessiner le schéma d'architecture v1. »
+- Utilisation : commandes de vérification de l'hôte, document de besoins,
+  budget RAM, génération du schéma d'architecture v1 (fichier draw.io).
+## T06 – Installer DevStack
+- Date : 2026-11-24
+- Outil : Claude
+- Prompt : « Valider T06 : vérifier l'installation de DevStack (local.conf, services,
+  tls-proxy), documenter les corrections, la sauvegarde, la procédure de redémarrage
+  et l'accès de l'équipe. »
+- Utilisation : diagnostic de l'hôte, docs/devstack-install.md, local.conf.example,
+  script restart-devstack.sh.
+
+## T11 – Terraform pour Swift
+- Date : 2026-11-22
+- Outil : Claude
+- Prompt : « Sprint 03, A – Terraform pour Swift (T11) : installer Terraform et le provider openstack
+  (authentification clouds.yaml), créer les conteneurs reference-photos et class-photos, ACL réservées
+  aux comptes de service et à admin, métadonnée de rétention (retention-days = 30), vérifier
+  swift-object-expirer, chiffrement au repos (keymaster + encryption dans proxy-server.conf),
+  terraform apply. Guide-moi étape par étape. »
+- Utilisation : providers.tf, main.tf, outputs.tf ; configuration manuelle du chiffrement
+  et des démons Swift ; docs/t11-swift.md.
+
+## T11 – Vérification finale
+- Date : 2026-11-26
+- Outil : Claude
+- Prompt : « On a déjà fait T11 : vérifie avec moi que tout est fait (fichier des prompts, commits GitHub). »
+- Utilisation : contrôle point par point, ajout de la section « Lancer Terraform » dans docs/t11-swift.md.
+
+## T19 – Squelette de l'interface web
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Fais ma tâche T19 du Sprint 04 : frontend adapté au mobile, page de connexion qui appelle auth-service (contrat T04), stockage sûr du token, déconnexion, page de choix du module et de la séance avec une liste simulée. »
+- Utilisation : services/web (React + Vite + TypeScript), API simulée conforme à T04, 8 tests automatiques, docs/t19-ui-web.md.
+## T09 – Topics et événements Kafka
+- Date : 2026-11-21
+- Outil : Claude
+- Prompt : « Fais la T09 : un schéma JSON par événement Kafka à partir des contrats T04 (asyncapi/events.yaml), la documentation des topics (partitions, clés, rétention) et un script pour valider les messages. »
+- Utilisation : docs/events/*.schema.json, docs/events/examples/*.json, docs/kafka-topics.md, scripts/validate_events.py ; exemples validés contre les schémas.
+## Sprint 02 — T10 · Environnement local docker-compose (E)
+
+Outil : Claude Code (Claude Opus 5.5), le 22/11/2026.
+
+Demande originale (extrait, orthographe corrigée) :
+
+> alors je te donne le projet en détails et mon sprint maintenant [...] moi c'est la personne E [...] aide-moi à compléter mes tâches dans ce sprint 2
+
+Accompagnée du guide des sprints et de la liste des tâches de E (Sprint 02).
+
+Réponse : fichiers générés, puis relus et testés par E :
+
+- `docker-compose.dev.yml` : PostgreSQL 17 + pgvector, Kafka 4.2 en KRaft (1 broker, messages de 10 Mo pour `photo.uploaded`), Swift SAIO, et un conteneur `kafka-init` qui crée les 7 topics de T09.
+- `infra/kafka/create-topics.sh`, `infra/db/init.sql` (pgvector + 5 schémas), `.env.example`, `.gitattributes` (LF pour les scripts).
+- `scripts/check-env-local.sh` : vérification automatique (base, topics, envoi d'une photo de test dans Swift).
+- `docs/env-local.md` (mode d'emploi + problèmes fréquents), `docs/iaas-paas-saas.md` (brouillon).
+
+Test sur le PC de E (Windows 11, Docker Desktop 29.9.3) : `bash scripts/check-env-local.sh` → 15 OK, 0 KO.
+
+Corrections après le premier test :
+
+- Git Bash convertissait `/opt/kafka/...` en `C:/Program Files/Git/opt/...` dans `docker exec` : ajout de `MSYS_NO_PATHCONV=1` dans le script, et du cas dans les problèmes fréquents de `docs/env-local.md`.
+- Le fichier temporaire de la photo de test est maintenant créé dans le dossier courant (ignoré par Git), car `curl` ne trouvait plus `/tmp`.
+
+### Prompts reformulés (T10)
+
+Les demandes réelles de E ont été écrites rapidement (voir l'extrait ci-dessus). Voici les mêmes demandes reformulées clairement, à réutiliser comme modèles par l'équipe.
+
+**1. Environnement local**
+
+> Je suis la personne E (DevOps & Scrum Master) du projet « Gestion d'absence par reconnaissance faciale sur OpenStack ». Voici le guide des sprints et ma liste de tâches du Sprint 02 (T10). Aide-moi à créer l'environnement de développement local :
+> 1. un fichier `docker-compose.dev.yml` à la racine du dépôt, avec PostgreSQL + pgvector, Kafka en mode KRaft (1 broker) et Swift All In One (SAIO) ;
+> 2. un fichier `infra/db/init.sql` qui active pgvector et crée un schéma par service : auth, students, faces, attendance, notification ;
+> 3. un fichier `.env.example` sans vrai mot de passe (le `.env` ne doit jamais aller dans Git) ;
+> 4. la création automatique des 7 topics Kafka de `docs/kafka-topics.md` (T09), avec 6 partitions pour `photo.stored` ;
+> 5. un moyen de vérifier en une commande que la base, Kafka et Swift fonctionnent ;
+> 6. un mode d'emploi `docs/env-local.md` : installation, lancement, arrêt, vérification, problèmes fréquents.
+>
+> Mon PC est sous Windows 11. Explique-moi ce que fait chaque fichier.
+
+**2. Installation de Docker**
+
+> Docker n'est pas installé sur mon PC (Windows 11). Explique-moi étape par étape comment installer Docker Desktop avec WSL 2, puis comment vérifier qu'il fonctionne.
+
+**3. Test et correction**
+
+> Docker est installé. Lance l'environnement local, exécute le script de vérification et corrige les erreurs s'il y en a. Note les corrections dans `docs/ai-prompts.md`.
+
+**4. Réseau OpenStack**
+
+> Prépare la partie réseau de ma tâche T10, à exécuter plus tard sur le DevStack de l'équipe :
+> 1. un script `infra/network/setup.sh` qui crée le réseau privé `private-net` (10.0.0.0/24), un routeur vers le réseau public, un security group qui n'ouvre que les ports 22, 443 et 6443, et une VM de test CirrOS avec une IP flottante ;
+> 2. le script doit pouvoir être relancé sans erreur et proposer une option pour supprimer la VM de test ;
+> 3. une documentation `docs/reseau-openstack.md` avec un schéma, la raison de chaque port ouvert et l'emplacement des captures d'écran.
+>
+> Utilise le compte `user-e` créé par B en T07, pas le compte admin.
+
+**5. Tableau IaaS / PaaS / SaaS**
+
+> Rédige le fichier `docs/iaas-paas-saas.md` pour le rapport : un tableau qui classe les composants du projet en IaaS (VM, réseau, Swift), PaaS (Kubernetes, PostgreSQL, Kafka) et SaaS (l'application de présence pour les enseignants), avec un exemple concret pour chaque couche.
+
+**6. Git et GitHub**
+
+> Pousse mon travail sur GitHub dans la branche `feature/t10-env-local`, puis dis-moi clairement ce qui est terminé, ce qui reste à faire et ce qui dépend des autres membres.
+
+
+## Sprint 02 — T10 · Réseau Neutron (E)
+
+Outil : Claude Code (Claude Opus 5.5), du 21 au 22/11/2026.
+
+Demandes (extraits) :
+
+> nous sommes dans le sprint 2 alors je suis la personne E [...] je voudrais réaliser ma tâche dans sprint 2
+
+> alors faire tout ce qui reste et tout ce qui est nécessaire svp mais il faut dire ce qui reste et ce qui n'est pas fait
+
+Réponse :
+
+- `infra/network/setup.sh` : création relançable du réseau `private-net` (10.0.0.0/24), du routeur `attendance-router`, du security group `attendance-sg` (22, 443, 6443) et de la VM CirrOS de test avec IP flottante. Option `--delete-vm` pour l'étape 16.
+- `docs/reseau-openstack.md` : schéma, justification des ports, vérifications, emplacements des captures.
+
+Exécution sur le DevStack de l'équipe (25/11/2026) : script lancé par E depuis son PC via Tailscale, avec `user-e`. L'IA a aidé à diagnostiquer que le catalogue annonçait l'adresse interne de WSL2 (172.20.208.98) et à configurer `clouds.yaml` avec des `*_endpoint_override` vers l'adresse Tailscale. Tout a été créé du premier coup ; SSH + `ping 8.8.8.8` validés depuis l'hôte DevStack (0 % de perte). Correction ajoutée ensuite : `--delete-vm` vérifie la connexion avant de conclure que la VM n'existe pas.
+
+## T12 – Scripts de base de données
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Guide-moi étape par étape pour la tâche T12 (rôle B) : transformer l'ERD T02 en migrations Flyway (tables rangées dans les 5 schémas de T10, clés, index, pgvector), écrire des données de test (30 étudiants, 1 module, inscriptions, une liste officielle) et vérifier que la base se crée en une commande avec le docker-compose local. »
+- Utilisation : migration V1__schema.sql, données de test R__donnees_test.sql, service Flyway dans docker-compose.dev.yml, documentation t12-database.md.
+
+## T12 – Alignement avec T04 et T09
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Corrige les écarts entre le schéma T12 et les contrats T04/T09 : identifiants UUID, tables manquantes (session_roster, recognition_jobs, notifications, refresh_tokens, processed_events), statuts des séances et des photos. »
+- Utilisation : infra/db/migrations/V1__schema.sql, docs/t12-database.md ; testé dans une base jetable (18 tables, 15 tests de contraintes).
+
+## T17 – Service d'authentification (Sprint 04)
+- Date : 2026-11-29
+- Outil : Claude
+- Prompt : « Guide-moi étape par étape pour T17 (rôle B) : service d'authentification FastAPI dans services/auth-service (squelette T20), en respectant le contrat T04 et l'interface T19. POST /login vérifie les identifiants auprès de Keystone et traduit les rôles (teacher, attendance-admin, swift-service), JWT RS256 avec clé publique JWKS, refresh tokens dans PostgreSQL avec rotation (migration V2), middleware réutilisable pour les autres services, limite de 5 tentatives par minute, tests unitaires (jeton valide, expiré, mauvais rôle) sans Keystone ni base pour la CI. »
+- Utilisation : services/auth-service/app (config, keystone, jwt_tokens, refresh_store, guard, problems, rate_limit, main), tests/, infra/db/migrations/V2__refresh_tokens_identite.sql, docs/t17-auth-service.md.
+
+## Sprint 03 — T15 · Image Glance + template Heat (E)
+
+Outil : Claude Code (Claude Opus 5.5), le 26/11/2026.
+
+Demande (extrait) :
+
+> [guide des sprints collé] [...] oui svp commencer
+
+Prompt reformulé, réutilisable :
+
+> Je suis E (DevOps). Prépare ma tâche T15 du Sprint 03 sur le DevStack de l'équipe : un script qui envoie une image cloud Ubuntu 22.04 dans Glance (avec vérification SHA256), et un template Heat (HOT) qui crée 1 VM control-plane + 2 VM workers sur le réseau privé de T10, avec security group, paire de clés et IP flottante, en respectant le budget RAM de T01. Le script doit pouvoir créer, supprimer et recréer la stack pour prouver qu'elle est reproductible. Utilise `user-e` (rôle member), pas admin.
+
+Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` (check / image / create / status / delete / recreate), `docs/heat-stack.md`. Choix proposés par l'IA et validés par E : flavor `ds4G` existante (pas de droit de créer une flavor avec `user-e`), une seule IP flottante sur le control-plane, security group `k8s-internal` limité aux nœuds du cluster, swap désactivé par cloud-init. Exécuté sur le DevStack de l'équipe les 27 et 28/11 (create 40 s, recreate 14 s + 19 s, SSH + pings OK, delete). L'IA a aussi aidé à corriger trois problèmes : le plugin heatclient ignorait `orchestration_endpoint_override` (lanceur `osc-tailscale.py` hors Git), le chemin Windows du template était lu comme une URL (chemin relatif dans `deploy.sh`), et le NAT était perdu après le redémarrage (relance du script T06 à jour).
+## T11 – Accès en lecture à Swift pour l'équipe
+- Date : 2026-11-27
+- Outil : Claude
+- Prompt : « Farah (personne C) veut voir les photos de reference-photos dans Horizon. »
+- Utilisation : rôle swift-viewer, option project_reader_roles de keystoneauth, tests de lecture seule,
+  mise à jour de docs/t11-swift.md.
+
+## T14 – Kafka : topics et tests
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Fais ma tâche T14 du Sprint 03 : vérifier les topics dans le Kafka du docker-compose, écrire des scripts Python producteur/consommateur pour chaque topic, tester les cas difficiles (photo de 8 Mo, doublon, message invalide) et préparer les manifests Strimzi (1 broker KRaft, un KafkaTopic par topic). »
+- Utilisation : scripts/kafka (produce, consume, run_tests), k8s/kafka (namespace, Kafka, 7 KafkaTopic), docs/t14-kafka.md ; 23 tests OK en local.
+
+## T16 – Cluster Kubernetes (k3s)
+- Date : 2026-11-28
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T16 (rôle A) : vérifier si Magnum est
+  disponible, sinon installer k3s sur les 3 VM créées par Heat, joindre les
+  2 workers, garder Traefik et local-path, vérifier avec kubectl get nodes,
+  partager le kubeconfig de façon sécurisée avec E ; bonus : storage class
+  Cinder (CSI). »
+- Utilisation : commandes de vérification (Magnum, stack Heat), installation
+  de k3s (server + agents), vérification du cluster, partage du kubeconfig.
+## Sprint 04 — T20 · Docker et CI (E)
+- Date : 2026-11-28 / 2026-11-29
+- Outil : Claude
+- Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
+- Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
+
+## T21 – Storage worker (photo.uploaded → Swift → class_photos → photo.stored)
+- Date : 2026-11-30
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T21 (rôle A) : storage worker qui consomme photo.uploaded, envoie la photo
+  dans Swift (class-photos) avec X-Delete-After, enregistre la référence dans attendance.class_photos et publie
+  photo.stored, en respectant les schémas T09, l'idempotence et le modèle de service de T20. »
+- Utilisation : code du worker (services/storage-worker), tests unitaires, test Swift sur DevStack, Dockerfile,
+  manifests Kubernetes, documentation docs/t21-storage-worker.md.
+## T06 – Redémarrage : identité OVN et cluster k3s
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Après un redémarrage, le port 6443 ne répond plus (no route to host) et les agents Neutron
+  sont XXX : diagnostique, corrige, puis ajoute la vérification à restart-devstack.sh avec le
+  redémarrage automatique des VM du cluster. »
+- Utilisation : diagnostic OVN (system-id d'OVS différent de la machine enregistrée), correction, sections
+  4 ter et 7 de infra/devstack/restart-devstack.sh.
+## Sprint 04 — T14a · Kafka sur Kubernetes, manifests Strimzi 1.x (D)
+- Date : 2026-12-03
+- Outil : Claude
+- Prompt : « Wassima a besoin de mon Kafka Strimzi pour tester son storage-worker (T21) : vérifie que mes manifests k8s/kafka marchent avec la version actuelle de Strimzi. »
+- Utilisation : k8s/kafka/10-kafka.yaml et 20-topics.yaml passés en kafka.strimzi.io/v1, annotations retirées, Kafka 4.2.2 ; installation figée sur Strimzi 1.3.1 dans docs/t14-kafka.md ; 9 ressources validées contre les schémas CRD v1.
+- Prompt (04/12) : « Wassima a réparé le cluster, installe Strimzi, Kafka et les topics, puis rejoue les tests. » Utilisation : installation sur le k3s de T16, 23/23 tests OK depuis un pod, résultats dans docs/t14-kafka.md.
+
+## Sprint 05 — T24 · Upload de photo (D)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « On passe au Sprint 05 : fais ma tâche T24. Page d'upload (fichier ou appareil photo du téléphone avec <input capture>), API d'upload qui vérifie le token, le type et la taille puis publie photo.uploaded avec l'ID de séance, et affichage de l'état à l'enseignant. »
+- Utilisation : services/attendance-service (POST/GET /sessions/{id}/photos, guard.py de T17, transaction class_photos + Kafka, Idempotency-Key, 28 tests + scripts/e2e_upload.py), services/web (UploadPage, compression, API simulée, 8 tests), docs/t24-upload.md.
+## Sprint 05 — T25 · Manifests Kubernetes (E)
+- Date : 2026-12-04
+- Outil : Claude Code
+- Prompt : « Je suis E, je veux faire le sprint 5 » (guide des sprints collé). Reformulé : « Fais ma tâche T25 : Deployment, Service et ConfigMap pour auth-service, student-service et storage-worker avec Kustomize ; identifiants dans des Secrets Kubernetes (mot de passe DB, utilisateur Swift, utilisateur de service Keystone) ; probes liveness et readiness sur chaque service. »
+- Suite : « Personne n'a la tâche d'installer PostgreSQL sur le cluster : fais-le dans T25. » → StatefulSet pgvector, Job Flyway (migrations T12 sans seed), rôle attendance_app.
+- Utilisation : k8s/apps (base + overlay devstack, postgres, secretGenerator depuis des fichiers locaux ignorés par Git), job CI k8s-manifests (kustomize + kubeconform), docs/t25-k8s-manifests.md. Rendu vérifié en local avec kubectl kustomize ; déploiement sur le k3s à faire par E.
+
+## T30 — Déploiement de la reconnaissance et CD (Sprint 06, E)
+- Date : 2026-12-06
+- Outil : Claude (Claude Code)
+- Prompt : « Je suis E, voici le Sprint 06 » (énoncé collé) : Deployment Kubernetes du service de reconnaissance avec requests et limits CPU/mémoire d'après la RAM mesurée ; CD avec Argo CD dans le cluster (DevStack non joignable depuis Internet) ; vérifier un rollback.
+- Réponse utilisée : `k8s/apps/base/face-recognition-service/` (ressources d'après docs/t08-benchmark.md), modèles ONNX intégrés à l'image avec vérification SHA-256, `k8s/argocd/` (Argo CD v3.6.4 + Application), overlay `k8s/apps/overlays/gitops` sans secret, `infra/argocd/create-secrets.sh`, job CI `deploy-tags` (tags sha-<commit> écrits dans Git), procédure de rollback par `git revert` dans docs/t30-recognition-cd.md. Manifests validés en local (kustomize + kubeconform, 37 ressources valides). Installation sur le cluster et test du rollback à faire par E.
+## Sprint 06 — T29 · Service de notification (D)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Commence ma tâche T29 du Sprint 06 : consommer notification.send et attendance.generated, envoyer un e-mail (SMTP, Mailtrap) à l'enseignant quand la liste est prête, et le bonus d'alerte pour les étudiants absents plusieurs fois. »
+- Utilisation : services/notification-service (boucle Kafka, modèles d'e-mails, SMTP, historique, API REST et relance, 53 tests, scripts/e2e_notification.py 13/13), migration V6 (adresse gardée jusqu'à l'envoi), docs/t29-notification.md.

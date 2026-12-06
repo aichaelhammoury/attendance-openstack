@@ -1,0 +1,14 @@
+{
+  "event_id": "d6f70819-2a3b-44c5-d6e7-f8091a2b3c4d",
+  "event_type": "reference.photo.uploaded",
+  "version": 1,
+  "occurred_at": "2026-11-18T14:05:00Z",
+  "producer": "student-service",
+  "data": {
+    "student_id": "9a1b4c6d-8e2f-4a3b-9c5d-7e1f2a3b4c5d",
+    "photo_ids": [
+      "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"
+    ],
+    "swift_container": "reference-photos"
+  }
+}

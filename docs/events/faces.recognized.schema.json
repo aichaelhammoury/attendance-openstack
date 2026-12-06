@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://presence.ensa.local/schemas/events/faces.recognized.schema.json",
+  "title": "faces.recognized",
+  "description": "face-recognition-service → attendance-service. Un message par photo, y compris en cas d'échec (status FAILED).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "version",
+    "occurred_at",
+    "producer",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant unique du message ; sert à ignorer les doublons (table processed_events)"
+    },
+    "event_type": {
+      "const": "faces.recognized"
+    },
+    "version": {
+      "const": 1,
+      "description": "Version du schéma ; on l'incrémente si un champ obligatoire change"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment où le fait s'est produit (UTC)"
+    },
+    "producer": {
+      "const": "face-recognition-service"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "photo_id",
+        "status",
+        "recognized",
+        "unknown_faces"
+      ],
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "photo_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": [
+            "COMPLETED",
+            "FAILED"
+          ]
+        },
+        "error_code": {
+          "enum": [
+            "SWIFT_READ_ERROR",
+            "INVALID_IMAGE",
+            "NO_FACE_DETECTED",
+            "MODEL_ERROR"
+          ],
+          "description": "Présent seulement si status = FAILED"
+        },
+        "model_version": {
+          "type": "string",
+          "description": "Ex. yunet-2023mar+sface-2021dec"
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "Seuil de similarité cosinus utilisé"
+        },
+        "faces_detected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recognized": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "student_id",
+              "score"
+            ],
+            "properties": {
+              "student_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "score": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "unknown_faces": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Visages détectés mais sous le seuil"
+        },
+        "processing_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "FAILED"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "error_code"
+        ]
+      }
+    }
+  }
+}

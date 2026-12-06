@@ -35,5 +35,7 @@ Thumbs.db
 *.jpg
 *.jpeg
 *.png
-# Dataset Facer Classroom (redistribution interdite), modèles ONNX, manifestes nominatifs
+!docs/captures/**/*.png
 data/
+# Modele de configuration (sans secret) : versionne
+!.env.example
