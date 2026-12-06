@@ -216,6 +216,14 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
 - Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
 
+## T21 – Storage worker (photo.uploaded → Swift → class_photos → photo.stored)
+- Date : 2026-11-30
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T21 (rôle A) : storage worker qui consomme photo.uploaded, envoie la photo
+  dans Swift (class-photos) avec X-Delete-After, enregistre la référence dans attendance.class_photos et publie
+  photo.stored, en respectant les schémas T09, l'idempotence et le modèle de service de T20. »
+- Utilisation : code du worker (services/storage-worker), tests unitaires, test Swift sur DevStack, Dockerfile,
+  manifests Kubernetes, documentation docs/t21-storage-worker.md.
 ## T06 – Redémarrage : identité OVN et cluster k3s
 - Date : 2026-12-04
 - Outil : Claude
@@ -242,6 +250,17 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Je suis E, je veux faire le sprint 5 » (guide des sprints collé). Reformulé : « Fais ma tâche T25 : Deployment, Service et ConfigMap pour auth-service, student-service et storage-worker avec Kustomize ; identifiants dans des Secrets Kubernetes (mot de passe DB, utilisateur Swift, utilisateur de service Keystone) ; probes liveness et readiness sur chaque service. »
 - Suite : « Personne n'a la tâche d'installer PostgreSQL sur le cluster : fais-le dans T25. » → StatefulSet pgvector, Job Flyway (migrations T12 sans seed), rôle attendance_app.
 - Utilisation : k8s/apps (base + overlay devstack, postgres, secretGenerator depuis des fichiers locaux ignorés par Git), job CI k8s-manifests (kustomize + kubeconform), docs/t25-k8s-manifests.md. Rendu vérifié en local avec kubectl kustomize ; déploiement sur le k3s à faire par E.
+
+## T30 — Déploiement de la reconnaissance et CD (Sprint 06, E)
+- Date : 2026-12-06
+- Outil : Claude (Claude Code)
+- Prompt : « Je suis E, voici le Sprint 06 » (énoncé collé) : Deployment Kubernetes du service de reconnaissance avec requests et limits CPU/mémoire d'après la RAM mesurée ; CD avec Argo CD dans le cluster (DevStack non joignable depuis Internet) ; vérifier un rollback.
+- Réponse utilisée : `k8s/apps/base/face-recognition-service/` (ressources d'après docs/t08-benchmark.md), modèles ONNX intégrés à l'image avec vérification SHA-256, `k8s/argocd/` (Argo CD v3.6.4 + Application), overlay `k8s/apps/overlays/gitops` sans secret, `infra/argocd/create-secrets.sh`, job CI `deploy-tags` (tags sha-<commit> écrits dans Git), procédure de rollback par `git revert` dans docs/t30-recognition-cd.md. Manifests validés en local (kustomize + kubeconform, 37 ressources valides). Installation sur le cluster et test du rollback à faire par E.
+## Sprint 06 — T29 · Service de notification (D)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Commence ma tâche T29 du Sprint 06 : consommer notification.send et attendance.generated, envoyer un e-mail (SMTP, Mailtrap) à l'enseignant quand la liste est prête, et le bonus d'alerte pour les étudiants absents plusieurs fois. »
+- Utilisation : services/notification-service (boucle Kafka, modèles d'e-mails, SMTP, historique, API REST et relance, 53 tests, scripts/e2e_notification.py 13/13), migration V6 (adresse gardée jusqu'à l'envoi), docs/t29-notification.md.
 
 ## T26 — Ingress, API gateway et TLS (Sprint 06, A)
 
