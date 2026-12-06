@@ -9,16 +9,16 @@ Objectif : une photo stockée est analysée et les étudiants reconnus sont publ
 | Tâche | Responsable | PR | État | Reste à faire |
 |---|---|---|---|---|
 | T26 · Ingress, API gateway, TLS | A (Wassima) | #45 | Ouverte, CI verte | Relecture, fusion |
-| T27 · Squelette du service de présences (`faces.recognized`, `GET /sessions/{id}/recognized`) | B (Salma) | — | Pas encore de PR | Ouvrir la PR |
+| T27 · Squelette du service de présences (`faces.recognized`, `GET /sessions/{id}/recognized`) | B (Salma) | #52 (sur la branche de #48) | Ouverte | Relecture ; fusion après #48 (migration V7) |
 | T28 · Microservice de reconnaissance (`photo.stored` → `faces.recognized`) | C (Farah) | — (outil de test Kafka : #43, D) | Pas encore de PR pour le service | Ouvrir la PR ; rôle PostgreSQL prêt dans #50 |
-| T29 · Service de notification (e-mail) | D (Hajar) | #44 | Ouverte | Relecture, fusion |
-| T30 · Déploiement de la reconnaissance + CD Argo CD | E (DevOps, SM) | #49 (approuvée), #50 | Ouvertes | Fusion, installation d'Argo CD, test de retour arrière |
+| T29 · Service de notification (e-mail) | D (Hajar) | #44 | Ouverte, migration renommée V6 | Approbation de B, fusion après #50 |
+| T30 · Déploiement de la reconnaissance + CD Argo CD | E (DevOps, SM) | #49 (fusionnée), #50 | Argo CD installé, Application `attendance` synchronisée sur `deploy: images sha-586d04a` | Pods à vérifier après la relance du cluster, test de retour arrière |
 
 Dépendances à respecter :
 
 1. #35 (storage-worker, A) puis #48 (intégration du Sprint 05) : elles débloquent les images GHCR et le déploiement.
 2. #48 avant #50 (migration V5, rôle `face_recognition`).
-3. #49 avant l'installation d'Argo CD sur le cluster (voir [t30-recognition-cd.md](t30-recognition-cd.md) une fois fusionnée).
+3. Migrations Flyway dans l'ordre : V4 (#48, T22), V5 (#50), V6 (#44, T29), V7 (#52, T27). Un numéro n'est jamais réutilisé.
 4. T28 (C) fusionnée : l'image `attendance-face-recognition-service` contient alors le vrai service, et Argo CD la déploie sans action manuelle.
 
 ## Checklist de la revue de sprint

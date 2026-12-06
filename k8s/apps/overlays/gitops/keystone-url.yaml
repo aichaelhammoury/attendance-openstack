@@ -1,0 +1,8 @@
+# Adresse de Keystone vue depuis les pods (VM du réseau privé Neutron -> hôte DevStack).
+# Valeur à reprendre de OS_AUTH_URL dans ~/devstack/openrc (voir docs/t25-k8s-manifests.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-service-config
+data:
+  KEYSTONE_URL: "http://172.20.208.98/identity"
