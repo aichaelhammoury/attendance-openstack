@@ -136,7 +136,7 @@ Outil pour tester le service de reconnaissance de C seul, avec une photo déjà 
 
 ```bash
 # candidats.txt : les UUID des étudiants inscrits de la séance (seed LN03), un par ligne
-python scripts/kafka/t28_session.py run --session-id <session_id LN03>     --object-name LN03/IMG_9560.png --content-type image/png --candidates candidats.txt
+python scripts/kafka/t28_session.py run --session-id <session_id LN03> \n  --object-name LN03/IMG_9560.png --content-type image/png --candidates candidats.txt
 ```
 
 La commande publie le message, attend la réponse (2 min maximum), puis affiche le statut, les étudiants reconnus avec leur score, les visages inconnus et le JSON complet. Elle renvoie le code 0 si le statut est `COMPLETED`. On peut aussi faire `wait` puis `publish` dans deux terminaux.
