@@ -4,7 +4,24 @@ Les cinq services Python utilisent des images `python:3.12-slim` et s'exécutent
 
 Sur une pull request, le workflow `CI` vérifie le lint, les tests et la construction des images, puis exécute la démo Kafka et Swift. Le job `ci-ok` regroupe ces résultats. Sur un push sur `main`, les images sont également publiées sous `ghcr.io/<propriétaire>/attendance-<service>` avec les tags `latest` et `sha-<commit court>`.
 
-Après le premier lancement sur une PR, un administrateur du dépôt peut sélectionner `ci-ok` comme contrôle obligatoire dans la règle de protection de `main`, avec une approbation requise. Après la fusion, vérifier l'exécution sur `main` et les six images dans les packages GitHub.
+## Bloquer la fusion quand la CI échoue
+
+Le contrôle à exiger est `ci-ok` : il n'est vert que si les quatre jobs (services Python, web, démo photo → CSV, manifests Kubernetes) sont verts.
+
+Limite constatée le 6 déc. 2026 : le dépôt est privé sur un compte GitHub gratuit, et l'API répond `403 Upgrade to GitHub Pro or make this repository public` pour la protection de branche comme pour les rulesets. Deux façons de l'activer :
+
+1. GitHub Pro gratuit avec le [GitHub Student Developer Pack](https://education.github.com/pack) (adresse de l'école), puis la règle ci-dessous.
+2. Rendre le dépôt public (à décider en équipe : aucun secret ni photo n'est versionné, la CI le vérifie pour `k8s/`).
+
+Règle à créer dans *Settings → Branches → Add rule* pour `main` : *Require a pull request* (1 approbation), *Require status checks to pass* avec `ci-ok`, *Require branches to be up to date*. En attendant, l'équipe s'engage à ne fusionner qu'une PR dont `ci-ok` est vert : la règle est rappelée dans le README.
+
+## Images publiées
+
+Sur `main`, les six images sont publiées dans les packages GitHub : `attendance-auth-service`, `attendance-student-service`, `attendance-face-recognition-service`, `attendance-attendance-service`, `attendance-notification-service`, `attendance-web`, avec les tags `latest` et `sha-<commit court>`.
+
+## Validation des manifests
+
+Le job `Manifests Kubernetes` valide le rendu Kustomize avec kubeconform. Les ressources personnalisées (CRD) comme le `Middleware` Traefik de T26 sont validées avec les schémas du catalogue `datreeio/CRDs-catalog`.
 
 ## Démo photo → CSV
 
