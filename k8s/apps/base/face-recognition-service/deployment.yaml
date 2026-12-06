@@ -1,0 +1,83 @@
+# T30 (Sprint 06) — Service de reconnaissance (T28) : photo.stored -> Swift -> YuNet + SFace -> pgvector
+# -> faces.recognized. Sans état : modèles dans l'image, aucune image conservée sur le pod.
+#
+# Ressources fixées d'après les mesures de T08 (docs/t08-benchmark.md) :
+#   - pic RAM du processus : 1 107 Mio (LN03, 27 références) et 1 134 Mio (LN01, photo 3 024 × 4 032)
+#     -> request 1 280 Mi (pic + ~12 %), limit 1 536 Mi (marge pour une grande photo, OOMKill au-delà) ;
+#   - 1 thread CPU, 2,3 à 3,9 s par photo -> request 500m, limit 1 (un cœur, OMP_NUM_THREADS=1).
+# Budget : chaque nœud worker a 4 Go ; un pod de reconnaissance par nœud tient avec Kafka et les API.
+# photo.stored a 6 partitions : jusqu'à 5 réplicas utiles (autoscaling de C, Sprint 07).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: face-recognition-service
+  labels: {app.kubernetes.io/name: face-recognition-service, app.kubernetes.io/component: worker}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5          # versions gardées pour le retour arrière (kubectl rollout undo)
+  progressDeadlineSeconds: 300     # au-delà, le déploiement est marqué en échec (Argo CD : Degraded)
+  strategy:
+    type: RollingUpdate
+    # maxSurge 0 : pas de 2e pod de 1,5 Gi pendant la mise à jour (budget RAM des nœuds)
+    rollingUpdate: {maxUnavailable: 1, maxSurge: 0}
+  selector:
+    matchLabels: {app.kubernetes.io/name: face-recognition-service}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: face-recognition-service, app.kubernetes.io/component: worker}
+    spec:
+      automountServiceAccountToken: false
+      # Finir la photo en cours (~4 s) et valider l'offset Kafka avant l'arrêt
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      # Répartir les réplicas sur les deux workers quand il y en a plusieurs
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app.kubernetes.io/name: face-recognition-service}
+      containers:
+        - name: face-recognition-service
+          image: ghcr.io/aichaelhammoury/attendance-face-recognition-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: face-recognition-service-config}
+            # DATABASE_URL (lecture des embeddings), OS_AUTH_URL, OS_PASSWORD (svc-recognition) : créé à la main
+            - secretRef: {name: face-recognition-service-secrets}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 500m, memory: 1280Mi}
+            limits: {cpu: "1", memory: 1536Mi}
+          # Chargement des modèles au démarrage : jusqu'à 2 min
+          startupProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        # Photo téléchargée de Swift le temps du traitement : 8 Mo max, effacée ensuite par le service.
+        # emptyDir disparaît avec le pod : aucune image ne survit à un redémarrage.
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}

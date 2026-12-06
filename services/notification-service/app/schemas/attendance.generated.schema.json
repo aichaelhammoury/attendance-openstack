@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://presence.ensa.local/schemas/events/attendance.generated.schema.json",
+  "title": "attendance.generated",
+  "description": "attendance-service → notification-service. La liste P/A de la séance est prête (toutes les photos traitées).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "version",
+    "occurred_at",
+    "producer",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant unique du message ; sert à ignorer les doublons (table processed_events)"
+    },
+    "event_type": {
+      "const": "attendance.generated"
+    },
+    "version": {
+      "const": 1,
+      "description": "Version du schéma ; on l'incrémente si un champ obligatoire change"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment où le fait s'est produit (UTC)"
+    },
+    "producer": {
+      "const": "attendance-service"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session_id",
+        "module_code",
+        "date",
+        "teacher_email",
+        "present",
+        "absent"
+      ],
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "module_code": {
+          "type": "string"
+        },
+        "module_name": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "start_time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "teacher_email": {
+          "type": "string",
+          "format": "email"
+        },
+        "present": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "absent": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "flagged": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Reconnus mais absents de la liste officielle"
+        },
+        "unknown_faces": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "absent_student_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true,
+          "description": "Pour le bonus « absences répétées »"
+        }
+      }
+    }
+  }
+}
