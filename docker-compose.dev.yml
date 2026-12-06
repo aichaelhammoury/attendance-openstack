@@ -46,6 +46,8 @@ services:
       FLYWAY_DEFAULT_SCHEMA: public
       # Mot de passe du rôle storage_worker (V3), hors Git ; valeur par défaut pour le dev local seulement
       FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD: ${STORAGE_WORKER_DB_PASSWORD:-storage-worker-dev}
+      # Rôle face_recognition (V5, T30), même principe
+      FLYWAY_PLACEHOLDERS_FACE_RECOGNITION_PASSWORD: ${FACE_RECOGNITION_DB_PASSWORD:-face-recognition-dev}
     volumes:
       - ./infra/db/migrations:/flyway/migrations:ro
       - ./infra/db/seed:/flyway/seed:ro

@@ -40,6 +40,9 @@ spec:
             # Rôle storage_worker (migration V3 de B) : Flyway refuse de démarrer sans cette valeur
             - name: FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-secrets, key: STORAGE_WORKER_PASSWORD}}
+            # Rôle face_recognition (migration V5, T30)
+            - name: FLYWAY_PLACEHOLDERS_FACE_RECOGNITION_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secrets, key: FACE_RECOGNITION_PASSWORD}}
             - {name: HOME, value: /tmp}
           volumeMounts:
             - {name: migrations, mountPath: /flyway/migrations, readOnly: true}
