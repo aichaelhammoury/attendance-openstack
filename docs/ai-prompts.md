@@ -273,3 +273,8 @@ Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'
 unique (/api/auth, /api/students, /api/upload…), certificat TLS sur l'ingress (autorité de certification
 auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; bonus cert-manager. »
 - Utilisation : Ingress Traefik (k8s/apps/base/ingress), CA et certificat créés avec openssl (clés privées hors Git, Secret attendance-tls créé à la main), redirection HTTP → HTTPS (301/308), tests curl gardés comme preuve ; docs/t26-ingress-tls.md. Bonus cert-manager non fait.
+
+## T31 – Politiques Swift : rétention, ACL par rôle, chiffrement au repos (Sprint 07, A)
+- Date : 2026-12-06
+- Outil : Claude
+- Prompt : « On commence T31 : prouver la rétention (objet de test avec X-Delete-After court qui disparaît, suppression des photos de référence quand un étudiant est retiré), les ACL par rôle (les enseignants ne lisent jamais Swift directement, seuls les comptes de service), et le chiffrement au repos (fichier .data sous /opt/stack/data/swift illisible) ; garder commandes et captures pour le rapport. Fichier de prompts, branche, puis étape par étape. »
