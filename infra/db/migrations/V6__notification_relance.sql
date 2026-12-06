@@ -1,4 +1,5 @@
--- V4 : relance des e-mails en échec (T29, notification-service, rôle D)
+-- V6 : relance des e-mails en échec (T29, notification-service, rôle D)
+-- Numérotation : V4 = T22 (#48), V5 = rôle face_recognition (#50), V6 = T29 (#44), V7 = T27 (#52).
 --
 -- POST /notifications/{id}/retry (T04) doit pouvoir renvoyer un e-mail échoué : il faut donc garder
 -- l'adresse complète et les paramètres du modèle tant que l'envoi n'a pas réussi.

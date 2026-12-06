@@ -13,7 +13,7 @@ Contrat : `docs/T04-microservices/openapi/notification-service.yaml`, événemen
 | Envoi SMTP (STARTTLS, Mailtrap), pannes passagères ou refus définitifs | `app/mailer.py` |
 | Historique `notification.notifications`, `processed_events`, purge à 90 jours | `app/repository.py` |
 | API REST : historique, détail, relance (admin) ; sondes `/health` | `app/main.py` (JWT : `guard.py` de T17) |
-| Migration V4 : adresse et paramètres gardés seulement jusqu'à l'envoi | `infra/db/migrations/V4__notification_relance.sql` |
+| Migration V6 : adresse et paramètres gardés seulement jusqu'à l'envoi | `infra/db/migrations/V6__notification_relance.sql` |
 | Tests unitaires (53) et test de bout en bout (PostgreSQL, Kafka, serveur SMTP local) | `tests/`, `scripts/e2e_notification.py` |
 
 ## Parcours
@@ -26,7 +26,7 @@ attendance-service ──attendance.generated──┐        tout service ─�
   2. event_id déjà dans processed_events ?               oui → ignoré
   3. INSERT notification PENDING (source_event_id UNIQUE : un e-mail déjà parti n'est jamais renvoyé)
   4. SMTP : 1 envoi + 2 nouveaux essais rapides (1 s, 3 s)
-       réussi  → SENT, sent_at, adresse complète et paramètres effacés (contrainte V4)
+       réussi  → SENT, sent_at, adresse complète et paramètres effacés (contrainte V6)
        échec   → FAILED + raison ; l'adresse reste pour POST /notifications/{id}/retry (admin)
   5. INSERT processed_events, puis commit de l'offset
   PostgreSQL en panne → le message est relu (1, 2, 5, 10, 30 s), rien n'est perdu
@@ -45,7 +45,7 @@ attendance-service ──attendance.generated──┐        tout service ─�
 | Un SMTP en panne donne FAILED, mais le message Kafka est quand même commité | Un serveur mail en panne ne bloque pas les autres notifications ; l'admin relance les échecs par l'API |
 | `source_event_id` UNIQUE + `processed_events` | Rejouer un message (crash, rééquilibrage du groupe) ne renvoie pas un e-mail déjà parti |
 | Identifiant de l'alerte d'absence = UUID v5 (event_id + étudiant) | Une seule alerte par étudiant et par message, même rejoué |
-| Adresse complète et paramètres effacés dès l'envoi (V4 + contrainte CHECK) | Le contrat T04 ne garde que l'adresse masquée ; on garde le minimum pour pouvoir relancer un échec |
+| Adresse complète et paramètres effacés dès l'envoi (V6 + contrainte CHECK) | Le contrat T04 ne garde que l'adresse masquée ; on garde le minimum pour pouvoir relancer un échec |
 | Alerte à 3, 6, 9… absences (pas à chaque absence) | Prévient l'étudiant sans l'inonder d'e-mails |
 | HTML : chaque paramètre est échappé | Un nom de module ou une raison venant d'un autre service ne peut pas injecter de HTML dans l'e-mail |
 | Erreur d'authentification SMTP comptée comme passagère | C'est la configuration qu'il faut corriger ; l'e-mail reste relançable |
@@ -67,7 +67,7 @@ cd services/notification-service
 pip install -r requirements-dev.txt
 pytest -q                          # 53 tests, sans réseau
 
-# Bout en bout : vrais PostgreSQL et Kafka (docker-compose, migration V4 appliquée), serveur SMTP local
+# Bout en bout : vrais PostgreSQL et Kafka (docker-compose, migration V6 appliquée), serveur SMTP local
 docker compose -f docker-compose.dev.yml up -d postgres kafka kafka-init flyway
 DATABASE_URL="host=localhost port=5432 dbname=attendance user=attendance password=<.env>" \
 KAFKA_BOOTSTRAP=localhost:9092 PYTHONIOENCODING=utf-8 python scripts/e2e_notification.py

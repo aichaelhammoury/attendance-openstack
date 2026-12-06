@@ -1,4 +1,4 @@
-"""Accès à PostgreSQL : schéma notification (T12 + V4). Lit aussi attendance et students pour le bonus
+"""Accès à PostgreSQL : schéma notification (T12 + V6). Lit aussi attendance et students pour le bonus
 « absences répétées » et pour qu'un enseignant ne voie que les notifications de ses séances."""
 
 import json
