@@ -214,8 +214,11 @@ jobs:
           for f in *.env.example; do cp "$f" "${f%.example}"; done
           echo factice > jwt-private.pem
           kubectl kustomize .. > /tmp/devstack.yaml
+      # Les CRD (Traefik Middleware, IngressRoute…) ne sont pas dans le schéma Kubernetes de base :
+      # leurs schémas viennent du catalogue communautaire datreeio/CRDs-catalog.
       - name: Validation du schéma (kubeconform)
-        run: kubeconform -strict -summary /tmp/base.yaml /tmp/devstack.yaml
+        run: |
+          kubeconform -strict -summary             -schema-location default             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'             /tmp/base.yaml /tmp/devstack.yaml
 
   ci-ok:
     name: ci-ok
