@@ -27,6 +27,11 @@ patches:
       - op: add
         path: /spec/template/spec/imagePullSecrets
         value: [{name: ghcr-pull}]
+  - target: {kind: CronJob}   # T31 : reference-janitor, même image GHCR privée
+    patch: |-
+      - op: add
+        path: /spec/jobTemplate/spec/template/spec/imagePullSecrets
+        value: [{name: ghcr-pull}]
 images:
   - name: ghcr.io/aichaelhammoury/attendance-auth-service
     newTag: sha-3bfa80b

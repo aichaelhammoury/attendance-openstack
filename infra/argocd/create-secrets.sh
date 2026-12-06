@@ -19,6 +19,7 @@ apply_env student-service-secrets          student-service.env          || missi
 apply_env attendance-service-secrets       attendance-service.env       || missing=1
 apply_env storage-worker-secrets           storage-worker.env           || missing=1
 apply_env face-recognition-service-secrets face-recognition-service.env || missing=1
+apply_env reference-janitor-secrets        reference-janitor.env        || missing=1   # T31
 if [[ -f jwt-private.pem ]]; then
   kubectl -n "$NS" create secret generic auth-service-jwt --from-file=jwt-private.pem \
     --dry-run=client -o yaml | kubectl apply -f -
