@@ -37,10 +37,11 @@ def test_retention_lue_sur_le_conteneur():
     assert store.retention_seconds(60) == 30 * 86400
 
 
-def test_retention_par_defaut_si_metadonnee_absente():
-    assert SwiftStore(FakeConnection(), "class-photos").retention_seconds(60) == 60
+def test_swift_refuse_donne_la_valeur_par_defaut():
+    assert SwiftStore(FakeConnection(fail=True), "class-photos").retention_seconds(60) == 60
 
 
-def test_retention_erreur_swift_declenche_un_nouvel_essai():
-    with pytest.raises(PermissionError):
-        SwiftStore(FakeConnection(fail=True), "class-photos").retention_seconds(60)
+@pytest.mark.parametrize("valeur", [None, "", "0", "-5", "abc", "7j", "1.5"])
+def test_valeur_invalide_donne_la_valeur_par_defaut(valeur):
+    headers = {} if valeur is None else {"x-container-meta-retention-days": valeur}
+    assert SwiftStore(FakeConnection(headers), "class-photos").retention_seconds(60) == 60
