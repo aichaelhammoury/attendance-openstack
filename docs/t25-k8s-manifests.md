@@ -127,6 +127,9 @@ Job `k8s-manifests` dans `.github/workflows/ci.yml`, exigé par `ci-ok` :
 2. `kubectl kustomize` de la base et de l'overlay (avec des secrets factices tirés des `.example`) ;
 3. `kubeconform -strict` : chaque ressource respecte le schéma Kubernetes.
 
+## État (6 déc. 2026)
+Manifests fusionnés et validés en CI. Le déploiement réel du storage-worker attend la fusion de T21 (PR #35), qui ajoute l'image à la CI. Bilan du sprint : [sprint05-bilan.md](sprint05-bilan.md).
+
 ## Bonus non fait
 Chart Helm à la place de Kustomize : non retenu pour l'instant, Kustomize est intégré à `kubectl`
 et suffit pour 3 services et un seul environnement.
