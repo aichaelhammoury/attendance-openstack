@@ -266,6 +266,19 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude
 - Prompt : « Farah a besoin, pour finir T28, de l'adresse du broker et d'un moyen de publier dans photo.stored et de lire faces.recognized pendant le test. »
 - Utilisation : scripts/kafka/t28_session.py (publish / wait / run, validation T09, groupe jetable), section 5 de docs/t14-kafka.md ; testé sur le Kafka local avec un faux service de reconnaissance.
+
+## T26 — Ingress, API gateway et TLS (Sprint 06, A)
+
+Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'ingress comme point d'entrée
+unique (/api/auth, /api/students, /api/upload…), certificat TLS sur l'ingress (autorité de certification
+auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; bonus cert-manager. »
+- Utilisation : Ingress Traefik (k8s/apps/base/ingress), CA et certificat créés avec openssl (clés privées hors Git, Secret attendance-tls créé à la main), redirection HTTP → HTTPS (301/308), tests curl gardés comme preuve ; docs/t26-ingress-tls.md. Bonus cert-manager non fait.
+
+## Sprint 06 — T30 · Test du retour arrière (E)
+- Date : 2026-12-06
+- Outil : Claude Code
+- Prompt : « fais le test de rollback »
+- Utilisation : version cassée (tag inexistant) puis `git revert` sur l'overlay gitops, commits `[skip ci]` ; temps mesurés avec kubectl et notés dans docs/t30-recognition-cd.md §4.
 ## Sprint 06 — T28 · Service de reconnaissance (C)
 - Date : 2026-12-06
 - Outil : Claude (Claude Code)

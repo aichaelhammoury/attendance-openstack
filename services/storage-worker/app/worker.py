@@ -102,14 +102,13 @@ class StorageWorker:
 
         now = self.clock()
         try:
-            self.store.put(
-                photo.object_name, photo.data, photo.content_type, photo.sha256, self.retention_seconds
-            )
+            retention = self.store.retention_seconds(self.retention_seconds)
+            self.store.put(photo.object_name, photo.data, photo.content_type, photo.sha256, retention)
         except Exception as exc:
             raise TransientError(f"Swift : {exc}") from exc
 
         try:
-            self.repo.save_photo(photo, self.container, now + timedelta(seconds=self.retention_seconds))
+            self.repo.save_photo(photo, self.container, now + timedelta(seconds=retention))
         except Exception as exc:
             raise TransientError(f"PostgreSQL : {exc}") from exc
 
@@ -185,8 +184,8 @@ def start(settings, stop: threading.Event, health: Health) -> None:
     consumer = None
     try:
         store = SwiftStore.from_settings(settings)
-        retention = store.retention_seconds(settings.default_retention_seconds)
-        log.info("démarrage : %r, rétention %ss", settings, retention)
+        retention = settings.default_retention_seconds
+        log.info("Configuration du worker : %r", settings)
         worker = StorageWorker(
             store,
             Repository(settings.database_url),

@@ -72,7 +72,7 @@ if ! openstack port list --router "$ROUTER" -f value -c "Fixed IP Addresses" | g
   log "Raccordement de $SUBNET au routeur"; openstack router add subnet "$ROUTER" "$SUBNET"
 fi
 
-# ---------- 11. Security group (le gardien) : 22, 443, 6443 seulement ----------
+# ---------- 11. Security group (le gardien) : 22, 80 (redirection HTTPS), 443, 6443 seulement ----------
 have "security group" "$SG" || {
   log "Création du security group $SG"
   openstack security group create "$SG" --description "T10 : SSH, HTTPS, API Kubernetes" > /dev/null
@@ -85,6 +85,7 @@ add_rule() {  # port, source
   fi
 }
 add_rule 22   "$SSH_CIDR"
+add_rule 80   "$HTTPS_CIDR"   # T26 : HTTP, redirigé vers HTTPS par Traefik
 add_rule 443  "$HTTPS_CIDR"
 add_rule 6443 "$K8S_CIDR"
 # Les règles de sortie (egress) par défaut restent : la VM peut joindre Internet.

@@ -1,0 +1,24 @@
+# T26 — Point d'entrée unique de l'API (API gateway) en HTTPS : https://attendance.local/api/...
+# Certificat : Secret TLS « attendance-tls », signé par la CA auto-signée du projet (docs/t26-ingress-tls.md).
+# Les services gardent leur préfixe dans le code (ex. APIRouter(prefix="/api/auth")) : pas de stripPrefix.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api-https
+  namespace: attendance
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [attendance.local]
+      secretName: attendance-tls
+  rules:
+    - host: attendance.local
+      http:
+        paths:
+          - {path: /api/auth,       pathType: Prefix, backend: {service: {name: auth-service,       port: {number: 8000}}}}
+          - {path: /api/students,   pathType: Prefix, backend: {service: {name: student-service,    port: {number: 8000}}}}
+          # Upload des photos (T24) : POST /api/attendance/sessions/{id}/photos
+          - {path: /api/attendance, pathType: Prefix, backend: {service: {name: attendance-service, port: {number: 8000}}}}

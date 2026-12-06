@@ -32,6 +32,7 @@ jobs:
           - student-service
           - face-recognition-service
           - attendance-service
+          - storage-worker
           - notification-service
           - storage-worker
     defaults:
@@ -56,6 +57,21 @@ jobs:
 
       - name: Tests unitaires (pytest)
         run: pytest -q
+
+      - name: Intégration étudiants avec PostgreSQL
+        if: matrix.service == 'student-service'
+        env:
+          STUDENT_TEST_DATABASE_URL: postgresql://sprint_test:sprint_test@localhost:55432/sprint_test
+        run: |
+          docker run --rm -d --name sprint05-postgres -p 127.0.0.1:55432:5432 \
+            -e POSTGRES_USER=sprint_test -e POSTGRES_PASSWORD=sprint_test -e POSTGRES_DB=sprint_test \
+            pgvector/pgvector:0.8.7-pg17
+          trap 'docker stop sprint05-postgres' EXIT
+          for attempt in $(seq 1 30); do
+            if docker exec sprint05-postgres pg_isready -h 127.0.0.1 -U sprint_test; then break; fi
+            sleep 1
+          done
+          pytest -q tests/test_sprint05.py
 
       - uses: docker/setup-buildx-action@v3
 

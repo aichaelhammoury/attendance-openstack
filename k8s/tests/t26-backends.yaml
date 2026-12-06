@@ -1,0 +1,97 @@
+# T26 — Faux backends (traefik/whoami) pour tester l'Ingress avant le déploiement des vrais services.
+# Mêmes noms et ports de Service que les vrais : l'Ingress n'aura pas à changer.
+#   kubectl apply  -f k8s/tests/t26-backends.yaml
+#   kubectl delete -f k8s/tests/t26-backends.yaml   # OBLIGATOIRE avant kubectl apply -k k8s/apps/overlays/devstack
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: t26-auth-service, namespace: attendance, labels: {t26-test: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: auth-service}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: auth-service, t26-test: "true"}}
+    spec:
+      securityContext:   # exigé par le namespace « restricted »
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.10.3
+          args: ["--port", "8000", "--name", "auth-service"]
+          ports: [{name: http, containerPort: 8000}]
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 32Mi}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: auth-service, namespace: attendance, labels: {t26-test: "true"}}
+spec:
+  selector: {app.kubernetes.io/name: auth-service}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: t26-student-service, namespace: attendance, labels: {t26-test: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: student-service}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: student-service, t26-test: "true"}}
+    spec:
+      securityContext:   # exigé par le namespace « restricted »
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.10.3
+          args: ["--port", "8000", "--name", "student-service"]
+          ports: [{name: http, containerPort: 8000}]
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 32Mi}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: student-service, namespace: attendance, labels: {t26-test: "true"}}
+spec:
+  selector: {app.kubernetes.io/name: student-service}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: t26-attendance-service, namespace: attendance, labels: {t26-test: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: attendance-service}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: attendance-service, t26-test: "true"}}
+    spec:
+      securityContext:   # exigé par le namespace « restricted »
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.10.3
+          args: ["--port", "8000", "--name", "attendance-service"]
+          ports: [{name: http, containerPort: 8000}]
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 32Mi}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: attendance-service, namespace: attendance, labels: {t26-test: "true"}}
+spec:
+  selector: {app.kubernetes.io/name: attendance-service}
+  ports: [{name: http, port: 8000, targetPort: http}]
