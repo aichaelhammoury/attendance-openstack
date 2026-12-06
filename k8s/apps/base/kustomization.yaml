@@ -1,4 +1,4 @@
-# T25 (Sprint 05) — Base Kustomize des services applicatifs : auth, students, storage worker.
+# T25 (Sprint 05) — Base Kustomize des services applicatifs : auth, students, storage worker ; T26 : ingress.
 # Aucun secret ici : les Secrets sont générés par l'overlay (k8s/apps/overlays/devstack), à partir
 # de fichiers locaux ignorés par Git. Cette base se construit donc seule (CI : kubectl kustomize).
 #   kubectl kustomize k8s/apps/base            # rendu sans secret (vérification)
@@ -22,3 +22,4 @@ resources:
   - storage-worker
   - sprint05.yaml
   - face-recognition-service   # T30 (Sprint 06)
+  - ingress                    # T26 (Sprint 06)
