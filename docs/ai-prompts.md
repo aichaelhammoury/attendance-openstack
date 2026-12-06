@@ -268,3 +268,8 @@ Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'
 unique (/api/auth, /api/students, /api/upload…), certificat TLS sur l'ingress (autorité de certification
 auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; bonus cert-manager. »
 - Utilisation : Ingress Traefik (k8s/apps/base/ingress), CA et certificat créés avec openssl (clés privées hors Git, Secret attendance-tls créé à la main), redirection HTTP → HTTPS (301/308), tests curl gardés comme preuve ; docs/t26-ingress-tls.md. Bonus cert-manager non fait.
+## Sprint 05 — Outil de test Kafka pour T28 (D, pour C)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Farah a besoin, pour finir T28, de l'adresse du broker et d'un moyen de publier dans photo.stored et de lire faces.recognized pendant le test. »
+- Utilisation : scripts/kafka/t28_session.py (publish / wait / run, validation T09, groupe jetable), section 5 de docs/t14-kafka.md ; testé sur le Kafka local avec un faux service de reconnaissance.
