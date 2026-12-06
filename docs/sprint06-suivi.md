@@ -1,6 +1,6 @@
 # Sprint 06 · Suivi de la revue (rôle E, Scrum Master)
 
-Sprint du 21 au 27 déc. 2026 (semaine de vacances) : uniquement les tâches obligatoires, réparties selon le tableau des disponibilités du Sprint 05 ([sprint05-bilan.md](sprint05-bilan.md)).
+Sprint du 21 au 27 déc. 2026 : uniquement les tâches obligatoires.
 
 Objectif : une photo stockée est analysée et les étudiants reconnus sont publiés dans Kafka.
 
@@ -34,9 +34,8 @@ Dépendances à respecter :
 
 Les captures vont dans `docs/captures/sprint06/`.
 
-## Règles pendant les vacances
+## Règles du sprint
 
-- Check-in quotidien en asynchrone dans le chat d'équipe.
 - Une PR attend au plus 48 h sa relecture ; sinon, la signaler dans le chat.
 - Aucune fusion sur `main` sans CI verte (`ci-ok`) et sans une relecture approuvée.
 - Si DevStack tombe et qu'A n'est pas là, tout le monde continue sur `docker-compose.dev.yml`.
