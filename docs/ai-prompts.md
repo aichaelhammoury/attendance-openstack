@@ -256,3 +256,13 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude (Claude Code)
 - Prompt : « Je suis E, voici le Sprint 06 » (énoncé collé) : Deployment Kubernetes du service de reconnaissance avec requests et limits CPU/mémoire d'après la RAM mesurée ; CD avec Argo CD dans le cluster (DevStack non joignable depuis Internet) ; vérifier un rollback.
 - Réponse utilisée : `k8s/apps/base/face-recognition-service/` (ressources d'après docs/t08-benchmark.md), modèles ONNX intégrés à l'image avec vérification SHA-256, `k8s/argocd/` (Argo CD v3.6.4 + Application), overlay `k8s/apps/overlays/gitops` sans secret, `infra/argocd/create-secrets.sh`, job CI `deploy-tags` (tags sha-<commit> écrits dans Git), procédure de rollback par `git revert` dans docs/t30-recognition-cd.md. Manifests validés en local (kustomize + kubeconform, 37 ressources valides). Installation sur le cluster et test du rollback à faire par E.
+## Sprint 06 — T29 · Service de notification (D)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Commence ma tâche T29 du Sprint 06 : consommer notification.send et attendance.generated, envoyer un e-mail (SMTP, Mailtrap) à l'enseignant quand la liste est prête, et le bonus d'alerte pour les étudiants absents plusieurs fois. »
+- Utilisation : services/notification-service (boucle Kafka, modèles d'e-mails, SMTP, historique, API REST et relance, 53 tests, scripts/e2e_notification.py 13/13), migration V6 (adresse gardée jusqu'à l'envoi), docs/t29-notification.md.
+## Sprint 05 — Outil de test Kafka pour T28 (D, pour C)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Farah a besoin, pour finir T28, de l'adresse du broker et d'un moyen de publier dans photo.stored et de lire faces.recognized pendant le test. »
+- Utilisation : scripts/kafka/t28_session.py (publish / wait / run, validation T09, groupe jetable), section 5 de docs/t14-kafka.md ; testé sur le Kafka local avec un faux service de reconnaissance.
