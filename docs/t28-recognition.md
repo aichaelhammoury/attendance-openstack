@@ -1,21 +1,25 @@
 # T28 · Service de reconnaissance faciale
 
-Le worker de `services/face-recognition-service` consomme la version 1 de `photo.stored`, utilise exclusivement `candidate_student_ids` pour limiter la recherche et publie `faces.recognized` avec `session_id` comme clé Kafka. Les recherches utilisent la distance cosinus pgvector et les agrégats T18 de version `yunet-2023mar+sface-2021dec`. Un étudiant figure au plus une fois dans le résultat, avec son meilleur score. Une détection sous le seuil, ou sans référence candidate, augmente `unknown_faces`.
+Le worker de `services/face-recognition-service` consomme la version 1 de `photo.stored`, limite la recherche aux `candidate_student_ids` qui ont un consentement actif (`faces.consents.revoked_at IS NULL`) et publie `faces.recognized` avec `session_id` comme clé Kafka. Les recherches utilisent la distance cosinus pgvector et les agrégats T18 de version `yunet-2023mar+sface-2021dec`. Un étudiant figure au plus une fois dans le résultat, avec son meilleur score. Une détection sous le seuil, ou sans référence candidate, augmente `unknown_faces`.
 
-YuNet et SFace sont chargés au démarrage du worker. Le code T23 aligne les visages avec `alignCrop()` et le worker normalise leur vecteur SFace comme dans T18. La photo Swift, les recadrages et les vecteurs de la photo restent en mémoire pendant le traitement. Le worker ne les écrit pas sur disque.
+YuNet et SFace sont chargés une seule fois, au démarrage du worker. Le code T23 aligne les visages avec `alignCrop()` et le worker normalise leur vecteur SFace comme dans T18. La photo Swift, les recadrages et les vecteurs de la photo restent en mémoire pendant le traitement. Le worker ne les écrit jamais sur disque (point 6 de T28) : il n'y a donc aucun fichier temporaire à supprimer, et le système de fichiers du pod est en lecture seule (T30). Le service ne garde aucun état entre deux messages, ce qui permet de le répliquer jusqu'à 5 pods (6 partitions sur `photo.stored`).
 
 ## Configuration
 
-| Réglage | Valeur ou usage |
+Les noms principaux sont ceux de la ConfigMap et du Secret de T30 (`k8s/apps/base/face-recognition-service/`). Les alias locaux restent acceptés.
+
+| Réglage (alias local) | Valeur ou usage |
 | --- | --- |
-| `KAFKA_BOOTSTRAP_SERVERS` | Adresse Kafka. Le Compose expose `localhost:9092` pour les processus sur l'hôte et `kafka:29092` pour les autres conteneurs. |
-| `ATTENDANCE_DATABASE_URL` | DSN PostgreSQL, à injecter depuis la configuration locale ou un Secret. Appliquer les migrations de B et préparer les embeddings du jeu de test avec T18. |
-| `OS_CLOUD`, `OS_CLIENT_CONFIG_FILE` | Profil et chemin de la configuration Keystone/Swift. Le profil par défaut est `attendance-swift`. Le compte doit pouvoir lire `class-photos`. |
-| `FACE_MODELS_DIR` | Dossier contenant les deux fichiers ONNX existants. En conteneur, monter ce dossier en lecture seule à `/models`. En local, le défaut est `data/models`. |
-| `FACE_SIMILARITY_THRESHOLD` | Seuil cosinus obligatoire. `0.363` permet de reprendre le réglage initial de T08 pour un premier essai, avec validation sur la séance annotée avant de le retenir. |
+| `KAFKA_BOOTSTRAP` (`KAFKA_BOOTSTRAP_SERVERS`) | Adresse Kafka. Cluster : `attendance-kafka-bootstrap.kafka.svc:9092`. Compose : `localhost:9092` depuis l'hôte, `kafka:29092` depuis un conteneur. |
+| `KAFKA_GROUP_ID`, `KAFKA_TOPIC_IN`, `KAFKA_TOPIC_OUT` | Par défaut : `face-recognition-service`, `photo.stored`, `faces.recognized`. |
+| `DATABASE_URL` (`ATTENDANCE_DATABASE_URL`) | DSN PostgreSQL, dans le Secret. Utiliser le rôle `face_recognition` (migration V5, PR #50) dès qu'il est fusionné. |
+| `OS_AUTH_URL`, `OS_USERNAME`, `OS_PASSWORD`, `OS_PROJECT_NAME`… | Cluster : authentification Keystone de `svc-recognition` par variables d'environnement, sans `clouds.yaml`. |
+| `OS_CLOUD`, `OS_CLIENT_CONFIG_FILE` | Local : profil `clouds.yaml`, `attendance-swift` par défaut quand `OS_AUTH_URL` est absent. Le compte doit pouvoir lire `class-photos`. |
+| `FACE_MODELS_DIR` | Dossier des deux fichiers ONNX. L'image les intègre dans `/models` (SHA-256 vérifié au build). En local, le défaut est `data/models`. |
+| `FACE_SIMILARITY_THRESHOLD` | Seuil cosinus **obligatoire** : sans lui, le worker ne démarre pas et `/health/ready` reste à 503. `0.363` dans la ConfigMap reprend le réglage initial de T08. Il sera réglé en T33. |
 | `FACE_MIN_SIZE`, `FACE_DETECTION_THRESHOLD` | Paramètres YuNet. Les valeurs initiales de T23 sont `20` et `0.6`. |
 
-Le rôle PostgreSQL du worker a besoin de `SELECT` sur `faces.embeddings`, de `SELECT, INSERT, UPDATE` sur `faces.recognition_jobs` et de `SELECT, INSERT` sur `faces.processed_events`. Les permissions d'écriture de T18 servent au calcul des références et ne sont pas utilisées par le worker T28.
+Le rôle PostgreSQL du worker a besoin de `SELECT` sur `faces.embeddings` et `faces.consents`, de `SELECT, INSERT, UPDATE` sur `faces.recognition_jobs` et de `SELECT, INSERT` sur `faces.processed_events`. Ce sont exactement les droits du rôle `face_recognition` de la migration V5. Les permissions d'écriture de T18 servent au calcul des références et ne sont pas utilisées par le worker T28.
 
 ## Exécution locale
 
