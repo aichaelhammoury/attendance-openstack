@@ -279,3 +279,13 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude
 - Prompt : « On commence T31 : prouver la rétention (objet de test avec X-Delete-After court qui disparaît, suppression des photos de référence quand un étudiant est retiré), les ACL par rôle (les enseignants ne lisent jamais Swift directement, seuls les comptes de service), et le chiffrement au repos (fichier .data sous /opt/stack/data/swift illisible) ; garder commandes et captures pour le rapport. Fichier de prompts, branche, puis étape par étape. »
 - Utilisation : infra/swift/t31-retention.sh (X-Delete-After 120 s → 404 → .data supprimé par l'expirer), nettoyage des portraits orphelins (services/storage-worker/app/purge_references.py, 11 tests, CronJob reference-janitor, rôle V8 reference_janitor), ACL Swift par compte dans Terraform + infra/swift/t31-acl.sh (32/32), infra/swift/t31-encryption.sh (fichier .data illisible, relecture identique), docs/t31-swift-policies.md.
+## Sprint 06 — T30 · Test du retour arrière (E)
+- Date : 2026-12-06
+- Outil : Claude Code
+- Prompt : « fais le test de rollback »
+- Utilisation : version cassée (tag inexistant) puis `git revert` sur l'overlay gitops, commits `[skip ci]` ; temps mesurés avec kubectl et notés dans docs/t30-recognition-cd.md §4.
+## Sprint 06 — T28 · Service de reconnaissance (C)
+- Date : 2026-12-06
+- Outil : Claude (Claude Code)
+- Prompt : « Je suis en sprint 6 et je suis la personne C : vérifie mes sprints précédents puis termine le sprint 6 avec moi (YuNet et SFace déjà choisis). » (guide des sprints collé)
+- Utilisation : alignement du worker T28 sur la ConfigMap et le Secret de T30 (KAFKA_BOOTSTRAP, DATABASE_URL, variables OS_*), seuils ajoutés à la ConfigMap, filtre des consentements actifs dans la recherche pgvector, Secret d'exemple sur le rôle face_recognition (V5), corrections ruff, 5 tests ajoutés (12 au total), docs/t28-recognition.md. Compatibilité vérifiée avec l'outil de D (scripts/kafka/t28_session.py) : messages conformes au schéma T09 dans les deux sens. Test sur le cluster à faire par C.

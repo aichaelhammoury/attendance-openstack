@@ -1,20 +1,32 @@
-"""face-recognition-service : squelette minimal (T20, Sprint 04).
-
-Chaque service expose les sondes de T04/T25 :
-  GET /health/live   le processus tourne
-  GET /health/ready  le service peut recevoir du trafic (dépendances prêtes)
-Le responsable du service remplace ensuite ce squelette par le vrai code
-(contrat : docs/T04-microservices/openapi/face-recognition-service.yaml).
-"""
+"""Health probes and lifecycle for the face-recognition Kafka worker."""
 
 import os
+from contextlib import asynccontextmanager
+from threading import Event, Thread
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 
-SERVICE = "face-recognition-service"
+from .recognition import SERVICE
+from .worker import run
+
 VERSION = os.getenv("APP_VERSION", "0.1.0")
+worker_ready = Event()
 
-app = FastAPI(title=SERVICE, version=VERSION)
+
+@asynccontextmanager
+async def lifespan(_app):
+    stop = Event()
+    thread = Thread(target=run, args=(stop, worker_ready), daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join(timeout=2)
+        worker_ready.clear()
+
+
+app = FastAPI(title=SERVICE, version=VERSION, lifespan=lifespan)
 
 
 @app.get("/health/live")
@@ -23,6 +35,8 @@ def live() -> dict:
 
 
 @app.get("/health/ready")
-def ready() -> dict:
-    # À compléter par le responsable : vérifier PostgreSQL, Kafka, Swift…
-    return {"status": "ok", "service": SERVICE, "version": VERSION}
+def ready(response: Response) -> dict:
+    available = worker_ready.is_set()
+    if not available:
+        response.status_code = 503
+    return {"status": "ok" if available else "unavailable", "service": SERVICE, "version": VERSION}

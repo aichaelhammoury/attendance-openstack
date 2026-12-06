@@ -1,0 +1,11 @@
+session,configuration,photos,photos_annotees,detections,visible,tp,fn,fp,precision,recall
+LN01,A,4,0,51,,,,,,
+LN01,B,4,0,48,,,,,,
+LN02,A,6,0,82,,,,,,
+LN02,B,6,0,79,,,,,,
+LN03,A,5,0,76,,,,,,
+LN03,B,5,0,71,,,,,,
+LN04,A,7,0,95,,,,,,
+LN04,B,7,0,92,,,,,,
+LN05,A,5,0,52,,,,,,
+LN05,B,5,0,49,,,,,,
