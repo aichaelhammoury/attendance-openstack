@@ -35,11 +35,18 @@ spec:
             - {name: FLYWAY_LOCATIONS, value: "filesystem:/flyway/migrations,filesystem:/flyway/callbacks"}
             - {name: FLYWAY_DEFAULT_SCHEMA, value: "public"}
             - {name: FLYWAY_CONNECT_RETRIES, value: "30"}   # attend que PostgreSQL soit prêt
+            # V6 (#44) est passée sur le cluster avant V4 (#48) et V5 (#50) : sans ce réglage, Flyway refuse
+            # ensuite toute migration de numéro plus petit que la version actuelle. Ces migrations sont
+            # indépendantes entre elles, donc les appliquer dans le désordre est sans risque.
+            - {name: FLYWAY_OUT_OF_ORDER, value: "true"}
             - name: FLYWAY_PLACEHOLDERS_APP_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-secrets, key: APP_PASSWORD}}
             # Rôle storage_worker (migration V3 de B) : Flyway refuse de démarrer sans cette valeur
             - name: FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-secrets, key: STORAGE_WORKER_PASSWORD}}
+            # Rôle face_recognition (migration V5, T30)
+            - name: FLYWAY_PLACEHOLDERS_FACE_RECOGNITION_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secrets, key: FACE_RECOGNITION_PASSWORD}}
             - {name: HOME, value: /tmp}
           volumeMounts:
             - {name: migrations, mountPath: /flyway/migrations, readOnly: true}

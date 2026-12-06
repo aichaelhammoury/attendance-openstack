@@ -117,5 +117,6 @@ d'environnement (`.env` en local, Secret Kubernetes sur le cluster).
 | Migration | Rôle | Droits | Mot de passe |
 | --- | --- | --- | --- |
 | `V3__role_storage_worker.sql` | `storage_worker` (T21) | `SELECT` sessions, session_roster ; `SELECT, INSERT, UPDATE` class_photos ; `SELECT, INSERT` processed_events (schéma `attendance`) | `FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD` (dans `docker-compose.dev.yml` : `STORAGE_WORKER_DB_PASSWORD` du `.env`) |
+| `V5__role_face_recognition.sql` | `face_recognition` (T28/T30) | `SELECT` embeddings, consents ; `SELECT, INSERT, UPDATE` recognition_jobs ; `SELECT, INSERT` processed_events (schéma `faces`) | `FLYWAY_PLACEHOLDERS_FACE_RECOGNITION_PASSWORD` (dans `docker-compose.dev.yml` : `FACE_RECOGNITION_DB_PASSWORD` du `.env`) |
 
 Les rôles des autres services seront ajoutés de la même façon (T43).

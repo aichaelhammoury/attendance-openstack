@@ -261,3 +261,8 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Outil : Claude
 - Prompt : « Commence ma tâche T29 du Sprint 06 : consommer notification.send et attendance.generated, envoyer un e-mail (SMTP, Mailtrap) à l'enseignant quand la liste est prête, et le bonus d'alerte pour les étudiants absents plusieurs fois. »
 - Utilisation : services/notification-service (boucle Kafka, modèles d'e-mails, SMTP, historique, API REST et relance, 53 tests, scripts/e2e_notification.py 13/13), migration V6 (adresse gardée jusqu'à l'envoi), docs/t29-notification.md.
+## Sprint 05 — Outil de test Kafka pour T28 (D, pour C)
+- Date : 2026-12-04
+- Outil : Claude
+- Prompt : « Farah a besoin, pour finir T28, de l'adresse du broker et d'un moyen de publier dans photo.stored et de lire faces.recognized pendant le test. »
+- Utilisation : scripts/kafka/t28_session.py (publish / wait / run, validation T09, groupe jetable), section 5 de docs/t14-kafka.md ; testé sur le Kafka local avec un faux service de reconnaissance.

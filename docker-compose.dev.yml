@@ -44,8 +44,11 @@ services:
       FLYWAY_LOCATIONS: filesystem:/flyway/migrations,filesystem:/flyway/seed
       FLYWAY_CONNECT_RETRIES: 10
       FLYWAY_DEFAULT_SCHEMA: public
+      FLYWAY_OUT_OF_ORDER: "true"   # même réglage que le Job du cluster (V6 fusionnée avant V4 et V5)
       # Mot de passe du rôle storage_worker (V3), hors Git ; valeur par défaut pour le dev local seulement
       FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD: ${STORAGE_WORKER_DB_PASSWORD:-storage-worker-dev}
+      # Rôle face_recognition (V5, T30), même principe
+      FLYWAY_PLACEHOLDERS_FACE_RECOGNITION_PASSWORD: ${FACE_RECOGNITION_DB_PASSWORD:-face-recognition-dev}
     volumes:
       - ./infra/db/migrations:/flyway/migrations:ro
       - ./infra/db/seed:/flyway/seed:ro
