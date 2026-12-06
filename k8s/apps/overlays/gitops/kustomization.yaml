@@ -35,7 +35,7 @@ images:
   - name: ghcr.io/aichaelhammoury/attendance-storage-worker
     newTag: sha-8d5a160
   - name: ghcr.io/aichaelhammoury/attendance-face-recognition-service
-    newTag: sha-casse00
+    newTag: sha-8d5a160
   - name: ghcr.io/aichaelhammoury/attendance-attendance-service
     newTag: sha-8d5a160
   - name: ghcr.io/aichaelhammoury/attendance-web
