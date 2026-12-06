@@ -52,7 +52,7 @@ parameters:
   admin_security_group:
     type: string
     default: attendance-sg
-    description: Security group de T10 (TCP 22, 443, 6443 depuis l'extérieur)
+    description: Security group de T10 (TCP 22, 80, 443, 6443 depuis l'extérieur)
 
 resources:
   # Trafic interne du cluster : les 3 VM se parlent librement entre elles

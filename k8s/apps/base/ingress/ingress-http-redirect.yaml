@@ -1,0 +1,17 @@
+# T26 — Port 80 : aucune donnée servie en clair, uniquement une redirection vers HTTPS.
+# Le backend n'est jamais appelé (le middleware répond avant), mais Traefik exige un Service existant.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api-http-redirect
+  namespace: attendance
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: attendance-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: attendance.local
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: auth-service, port: {number: 8000}}}}
