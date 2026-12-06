@@ -216,6 +216,14 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Fais ma tâche T20 du Sprint 04 : squelette des 5 services Python avec un endpoint /health et des tests, Dockerfiles non-root pour chaque service et pour l'interface web, pipeline GitHub Actions (lint, tests, construction des images, publication sur GHCR sur main, job ci-ok) et une démo locale photo → Kafka → Swift → CSV de présence. »
 - Utilisation : services/*/Dockerfile, services/web/Dockerfile + nginx.conf, .github/workflows/ci.yml (jobs python, web, sprint04-demo, ci-ok), scripts/kafka/demo_sprint04.py, docs/ci-docker.md.
 
+## T21 – Storage worker (photo.uploaded → Swift → class_photos → photo.stored)
+- Date : 2026-11-30
+- Outil : Claude
+- Prompt : « Guide-moi pour la tâche T21 (rôle A) : storage worker qui consomme photo.uploaded, envoie la photo
+  dans Swift (class-photos) avec X-Delete-After, enregistre la référence dans attendance.class_photos et publie
+  photo.stored, en respectant les schémas T09, l'idempotence et le modèle de service de T20. »
+- Utilisation : code du worker (services/storage-worker), tests unitaires, test Swift sur DevStack, Dockerfile,
+  manifests Kubernetes, documentation docs/t21-storage-worker.md.
 ## T06 – Redémarrage : identité OVN et cluster k3s
 - Date : 2026-12-04
 - Outil : Claude
