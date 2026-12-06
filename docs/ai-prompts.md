@@ -248,9 +248,4 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'ingress comme point d'entrée
 unique (/api/auth, /api/students, /api/upload…), certificat TLS sur l'ingress (autorité de certification
 auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; bonus cert-manager. »
-
-## T26 — Ingress, API gateway et TLS (Sprint 06, A)
-
-Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'ingress comme point d'entrée
-unique (/api/auth, /api/students, /api/upload…), certificat TLS sur l'ingress (autorité de certification
-auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; bonus cert-manager. »
+- Utilisation : Ingress Traefik (k8s/apps/base/ingress), CA et certificat créés avec openssl (clés privées hors Git, Secret attendance-tls créé à la main), redirection HTTP → HTTPS (301/308), tests curl gardés comme preuve ; docs/t26-ingress-tls.md. Bonus cert-manager non fait.

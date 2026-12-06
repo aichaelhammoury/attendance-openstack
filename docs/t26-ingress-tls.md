@@ -104,6 +104,13 @@ le corps : une photo envoyée par erreur en HTTP arrive quand même, en HTTPS, �
    - Windows : `certutil -user -addstore Root infra\tls\attendance-ca.crt`
    - Linux : `sudo cp infra/tls/attendance-ca.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates`
    - curl : `--cacert infra/tls/attendance-ca.crt`
+3. Ouvrir le site :
+   - sur le PC qui héberge DevStack : https://attendance.local/api/auth/me (aucun avertissement de certificat) ;
+   - depuis un autre poste de l'équipe : `172.24.4.202` n'est joignable que depuis le PC DevStack
+     (Tailscale ne fait passer que le port 6443). Passer par l'API Kubernetes :
+     `kubectl -n kube-system port-forward svc/traefik 8443:443`, mettre `127.0.0.1 attendance.local`
+     dans le fichier hosts (au lieu de 172.24.4.202), puis ouvrir https://attendance.local:8443/api/auth/me.
+     Le certificat reste valable : le nom `attendance.local` ne change pas, seul le port change.
 
 ## Limites et suite
 
