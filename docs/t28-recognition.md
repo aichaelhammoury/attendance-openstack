@@ -12,7 +12,7 @@ Les noms principaux sont ceux de la ConfigMap et du Secret de T30 (`k8s/apps/bas
 | --- | --- |
 | `KAFKA_BOOTSTRAP` (`KAFKA_BOOTSTRAP_SERVERS`) | Adresse Kafka. Cluster : `attendance-kafka-bootstrap.kafka.svc:9092`. Compose : `localhost:9092` depuis l'hôte, `kafka:29092` depuis un conteneur. |
 | `KAFKA_GROUP_ID`, `KAFKA_TOPIC_IN`, `KAFKA_TOPIC_OUT` | Par défaut : `face-recognition-service`, `photo.stored`, `faces.recognized`. |
-| `DATABASE_URL` (`ATTENDANCE_DATABASE_URL`) | DSN PostgreSQL, dans le Secret. Utiliser le rôle `face_recognition` (migration V5, PR #50) dès qu'il est fusionné. |
+| `DATABASE_URL` (`ATTENDANCE_DATABASE_URL`) | DSN PostgreSQL, dans le Secret. Utiliser le rôle `face_recognition` (migration V5). |
 | `OS_AUTH_URL`, `OS_USERNAME`, `OS_PASSWORD`, `OS_PROJECT_NAME`… | Cluster : authentification Keystone de `svc-recognition` par variables d'environnement, sans `clouds.yaml`. |
 | `OS_CLOUD`, `OS_CLIENT_CONFIG_FILE` | Local : profil `clouds.yaml`, `attendance-swift` par défaut quand `OS_AUTH_URL` est absent. Le compte doit pouvoir lire `class-photos`. |
 | `FACE_MODELS_DIR` | Dossier des deux fichiers ONNX. L'image les intègre dans `/models` (SHA-256 vérifié au build). En local, le défaut est `data/models`. |
