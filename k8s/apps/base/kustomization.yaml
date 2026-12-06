@@ -20,5 +20,6 @@ resources:
   - auth-service
   - student-service
   - storage-worker
+  - sprint05.yaml
   - face-recognition-service   # T30 (Sprint 06)
   - ingress                    # T26 (Sprint 06)

@@ -39,6 +39,9 @@ class FakeStore:
         self.fail = fail
         self.objects: dict[str, dict] = {}
 
+    def retention_seconds(self, default):
+        return default
+
     def put(self, name, data, content_type, sha256, delete_after):
         if self.fail:
             raise ConnectionError("Swift injoignable")

@@ -37,5 +37,11 @@ def test_retention_lue_sur_le_conteneur():
     assert store.retention_seconds(60) == 30 * 86400
 
 
-def test_retention_par_defaut_si_illisible():
+def test_swift_refuse_donne_la_valeur_par_defaut():
     assert SwiftStore(FakeConnection(fail=True), "class-photos").retention_seconds(60) == 60
+
+
+@pytest.mark.parametrize("valeur", [None, "", "0", "-5", "abc", "7j", "1.5"])
+def test_valeur_invalide_donne_la_valeur_par_defaut(valeur):
+    headers = {} if valeur is None else {"x-container-meta-retention-days": valeur}
+    assert SwiftStore(FakeConnection(headers), "class-photos").retention_seconds(60) == 60

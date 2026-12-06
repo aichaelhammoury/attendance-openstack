@@ -34,7 +34,11 @@ class SwiftStore:
         return cls(conn, s.swift_container)
 
     def retention_seconds(self, default: int) -> int:
-        """Durée de rétention lue dans la métadonnée retention-days du conteneur (posée par T11)."""
+        """Durée de rétention lue dans la métadonnée retention-days du conteneur (posée par T11).
+
+        Relue avant chaque photo (un changement de politique s'applique sans redémarrer le worker).
+        Valeur par défaut si Swift refuse la lecture ou si la valeur est invalide (vide, 0, négative, texte).
+        """
         try:
             headers = self.conn.head_container(self.container)
         except Exception as exc:  # pas de droit de lecture des métadonnées : on garde la valeur par défaut
@@ -42,9 +46,12 @@ class SwiftStore:
                 "métadonnées de %s illisibles (%s) : rétention par défaut %ss", self.container, exc, default
             )
             return default
-        days = headers.get("x-container-meta-retention-days", "")
+        days = str(headers.get("x-container-meta-retention-days", "")).strip()
         if days.isdigit() and int(days) > 0:
             return int(days) * 86400
+        log.warning(
+            "retention-days invalide sur %s (%r) : rétention par défaut %ss", self.container, days, default
+        )
         return default
 
     def put(self, name: str, data: bytes, content_type: str, sha256: str, delete_after: int) -> None:
