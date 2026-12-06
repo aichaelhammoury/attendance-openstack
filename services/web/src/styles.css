@@ -77,6 +77,20 @@ button {
 button:disabled { opacity: .55; cursor: not-allowed; }
 button.secondary { color: var(--text); background: transparent; border: 1px solid var(--border); }
 
+/* Lien ou label qui ressemble à un bouton (choix de fichier, "Envoyer une photo") */
+.button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: .5rem 1rem; font-weight: 600; text-decoration: none;
+  color: var(--primary-text); background: var(--primary); border: 1px solid var(--primary);
+  border-radius: 8px; cursor: pointer; margin: 0;
+}
+.button.secondary { color: var(--text); background: transparent; border-color: var(--border); }
+.button.small { min-height: 36px; padding: .3rem .75rem; font-size: .9rem; }
+.button.disabled { opacity: .55; cursor: not-allowed; }
+.button:focus-within, .button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ok { color: var(--ok); }
+
 /* Connexion */
 .login { display: grid; place-items: center; min-height: 100vh; padding: 1rem; }
 .login form { width: 100%; max-width: 380px; }
@@ -111,7 +125,16 @@ button.secondary { color: var(--text); background: transparent; border: 1px soli
 .badge-open { color: var(--primary); }
 .badge-failed { color: var(--error); }
 
+/* Upload (T24) */
+.upload { display: grid; gap: .75rem; }
+.pickers { display: grid; gap: .5rem; }
+.preview { display: grid; gap: .5rem; }
+.preview img { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 8px; background: var(--bg); }
+.preview button { width: 100%; }
+
 @media (min-width: 640px) {
+  .pickers { grid-template-columns: 1fr 1fr; }
+  .preview button { width: auto; justify-self: start; }
   .toolbar { grid-template-columns: auto 1fr auto; align-items: center; }
   .toolbar label { margin: 0; }
   .session { flex-direction: row; justify-content: space-between; align-items: center; }

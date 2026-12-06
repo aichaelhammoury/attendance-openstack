@@ -1,7 +1,7 @@
 // Un appel par endpoint T04 utilisé par l'interface.
 import { api } from './client';
 import { tokens } from './tokens';
-import type { Module, Session, TokenPair, User } from './types';
+import type { ClassPhoto, Module, Session, TokenPair, User } from './types';
 
 export async function login(username: string, password: string): Promise<User> {
   const pair = await api<TokenPair>('/auth/login', { method: 'POST', body: { username, password }, auth: false });
@@ -26,3 +26,18 @@ export const listModules = () => api<Module[]>('/students/modules');
 /** attendance-service : GET /sessions?module_id= */
 export const listSessions = (moduleId: string) =>
   api<Session[]>(`/attendance/sessions?module_id=${encodeURIComponent(moduleId)}`);
+
+/** attendance-service : POST /sessions/{id}/photos (T24) → 202, photo en état UPLOADED */
+export function uploadPhoto(sessionId: string, file: Blob, fileName: string, idempotencyKey: string) {
+  const form = new FormData();
+  form.append('file', file, fileName);
+  return api<ClassPhoto>(`/attendance/sessions/${encodeURIComponent(sessionId)}/photos`, {
+    method: 'POST',
+    body: form,
+    headers: { 'Idempotency-Key': idempotencyKey }, // même clé si on réessaie : pas de doublon
+  });
+}
+
+/** attendance-service : GET /sessions/{id}/photos */
+export const listPhotos = (sessionId: string) =>
+  api<ClassPhoto[]>(`/attendance/sessions/${encodeURIComponent(sessionId)}/photos`);

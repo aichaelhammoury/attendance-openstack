@@ -27,6 +27,8 @@ images:
 # Secrets Kubernetes générés depuis des fichiers locaux, jamais commités.
 # Kustomize ajoute un suffixe de hachage au nom : changer un secret relance automatiquement les pods.
 # Rappel : un Secret n'est qu'encodé en base64, pas chiffré (chiffrement traité au Sprint 09).
+# storage-worker-secrets n'est PAS généré ici : A le crée à la main (mot de passe svc-storage,
+# qui vaut aussi pour svc-recognition) avec « kubectl create secret », voir docs/t21-storage-worker.md.
 secretGenerator:
   - name: postgres-secrets
     envs: [secrets/postgres.env]
@@ -36,5 +38,3 @@ secretGenerator:
     files: [jwt-private.pem=secrets/jwt-private.pem]
   - name: student-service-secrets
     envs: [secrets/student-service.env]
-  - name: storage-worker-secrets
-    envs: [secrets/storage-worker.env]
