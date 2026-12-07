@@ -4,7 +4,9 @@ Un message par photo (contrat T09, docs/events/faces.recognized.schema.json), y 
 Chaque message est enregistré dans UNE transaction :
   1. event_id dans attendance.processed_events (un doublon Kafka est ignoré) ;
   2. la photo passe en RECOGNIZED ou FAILED, avec les compteurs de visages ;
-  3. une ligne par étudiant reconnu dans attendance.recognized_faces.
+  3. une ligne par étudiant reconnu dans attendance.recognized_faces ;
+  4. T32 : si c'était la dernière photo de la séance, comparaison P/A et attendance.generated
+     (publié AVANT le COMMIT : si Kafka refuse, tout est annulé et le message est relu).
 """
 
 import json
@@ -14,6 +16,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from jsonschema import Draft202012Validator, FormatChecker
+
+from app.attendance import TOPIC_ATTENDANCE_GENERATED, generate_if_complete
 
 log = logging.getLogger(__name__)
 TOPIC_FACES_RECOGNIZED = "faces.recognized"
@@ -43,7 +47,7 @@ def parse_event(raw: bytes | None) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class SaveResult:
-    status: str  # SAVED, DUPLICATE ou UNKNOWN_PHOTO
+    status: str  # SAVED, SAVED+ATTENDANCE (liste P/A produite), DUPLICATE ou UNKNOWN_PHOTO
 
     def __str__(self) -> str:
         return self.status
@@ -84,9 +88,14 @@ GROUP BY student_id ORDER BY confidence DESC, student_id
 """
 
 
+class EventPublisher(Protocol):
+    def publish_event(self, topic: str, key: str, event: dict) -> None: ...
+
+
 class PostgresRecognitionStore:
-    def __init__(self, dsn: str) -> None:
+    def __init__(self, dsn: str, publisher: EventPublisher | None = None) -> None:
         self._dsn = dsn
+        self._publisher = publisher  # None : lecture seule (GET /recognized), pas de génération
 
     def _connect(self):
         import psycopg
@@ -122,9 +131,22 @@ class PostgresRecognitionStore:
                         conn.execute(
                             SQL_INSERT_FACE, (data["photo_id"], data["session_id"], face["student_id"], score)
                         )
+                if self._publisher is not None:
+                    generated = generate_if_complete(conn, data["session_id"])
+                    if generated is not None:
+                        self._publish(generated)
+                        return SaveResult("SAVED+ATTENDANCE")
             return SaveResult("SAVED")
         except psycopg.OperationalError as exc:
             raise TransientError(f"PostgreSQL indisponible : {exc}") from exc
+
+    def _publish(self, event: dict[str, Any]) -> None:
+        from app.events import PublishError
+
+        try:
+            self._publisher.publish_event(TOPIC_ATTENDANCE_GENERATED, event["data"]["session_id"], event)
+        except PublishError as exc:
+            raise TransientError(f"Kafka : attendance.generated non publié : {exc}") from exc
 
     def summary(self, session_id: str) -> dict[str, Any]:
         with self._connect() as conn:

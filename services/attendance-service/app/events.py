@@ -1,5 +1,6 @@
-"""Publication de photo.uploaded (T09) : image dans la valeur du message, métadonnées en en-têtes."""
+"""Publication Kafka : photo.uploaded (T24, image + en-têtes) et événements JSON (attendance.generated)."""
 
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Protocol
@@ -34,6 +35,8 @@ def photo_uploaded_headers(
 class Publisher(Protocol):
     def publish_photo(self, key: str, value: bytes, headers: dict[str, str]) -> None: ...
 
+    def publish_event(self, topic: str, key: str, event: dict) -> None: ...
+
 
 class KafkaPublisher:
     """Producteur idempotent, acks=all : le 202 n'est renvoyé qu'une fois le message écrit."""
@@ -55,6 +58,13 @@ class KafkaPublisher:
         )
 
     def publish_photo(self, key: str, value: bytes, headers: dict[str, str]) -> None:
+        self._send(TOPIC_PHOTO_UPLOADED, key, value, [(k, v.encode()) for k, v in headers.items()])
+
+    def publish_event(self, topic: str, key: str, event: dict) -> None:
+        """Événement JSON (ex. attendance.generated, T32) ; clé = session_id (ordre par séance, T09)."""
+        self._send(topic, key, json.dumps(event, ensure_ascii=False).encode(), None)
+
+    def _send(self, topic: str, key: str, value: bytes, headers) -> None:
         result: dict[str, object] = {}
 
         def on_delivery(err, msg) -> None:
@@ -62,11 +72,7 @@ class KafkaPublisher:
 
         try:
             self._producer.produce(
-                TOPIC_PHOTO_UPLOADED,
-                key=key.encode(),
-                value=value,
-                headers=[(k, v.encode()) for k, v in headers.items()],
-                on_delivery=on_delivery,
+                topic, key=key.encode(), value=value, headers=headers, on_delivery=on_delivery
             )
         except Exception as exc:  # KafkaException, BufferError (file pleine)…
             raise PublishError(str(exc)) from exc
