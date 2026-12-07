@@ -1,0 +1,31 @@
+# Sprint 06 · test commun T28 sur le cluster (6 déc. 2026)
+# Photo LN04/IMG_9719 (class-photos/3ad55924-340a-52dd-afe8-b454f399952a/61da171d-f6fb-4b3a-a724-0dd89049c75c.png)
+# Image déployée : ghcr.io/aichaelhammoury/attendance-face-recognition-service:sha-cf5198f (Argo CD)
+# Publication photo.stored : scripts/kafka/t28_session.py (D) ; vérifications : C (kubeconfig user-c, port-forward PostgreSQL)
+
+## Pod
+NAME                                        READY   STATUS    RESTARTS   AGE
+face-recognition-service-78db64b44f-8ttrc   1/1     Running   0          11m
+
+## faces.recognition_jobs (T28)
+status | error_code | model_version | threshold | faces_detected | unknown_faces | processing_ms
+COMPLETED | None | yunet-2023mar+sface-2021dec | 0.363 | 16 | 2 | 15332
+
+## attendance.recognized_faces (T27) : 14 étudiants (identités de test LN04-NN)
+student_id | score
+9648b7d9-16db-562e-b9cd-97f5f98b239f | 0.737
+1b756a0a-2d9d-599e-b20a-3936cea6c085 | 0.733
+0fc21906-bcbc-52c9-8ce5-1e820d939753 | 0.719
+7f3c4481-6009-5dab-be21-1fc20bc84b93 | 0.714
+6bf9f1db-5893-5db2-b242-d81ae721fa98 | 0.702
+ecfbe52f-b933-5fd9-bd16-d8b4979606e8 | 0.685
+204c5d17-e35f-5bee-9e40-877390d3e8f8 | 0.685
+c7743351-5ac0-560e-9268-83646a291ce4 | 0.660
+571eeb50-9f36-59f3-b06c-beebbc20b1d9 | 0.659
+a345715d-73ed-5aeb-81c5-7df703be3891 | 0.645
+d05146c7-d436-5316-b2bd-56b8c2ad5826 | 0.641
+acabb45f-bb00-5d9d-92ee-345e518077ee | 0.625
+ffca9007-66e6-524b-9adb-d1302534770e | 0.601
+491a2340-f168-50d4-8b48-f6c72718ffbc | 0.522
+
+## Comparaison avec la liste attendue (test local du 6 déc.) : identique, 14/14, aucun faux présent
