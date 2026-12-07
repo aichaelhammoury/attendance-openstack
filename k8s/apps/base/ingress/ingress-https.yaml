@@ -1,4 +1,4 @@
-# T26 — Point d'entrée unique de l'API (API gateway) en HTTPS : https://attendance.local/api/...
+# T26 — Point d'entrée unique en HTTPS : l'API (https://attendance.local/api/...) et la page web (/).
 # Certificat : Secret TLS « attendance-tls », signé par la CA auto-signée du projet (docs/t26-ingress-tls.md).
 # Les services gardent leur préfixe dans le code (ex. APIRouter(prefix="/api/auth")) : pas de stripPrefix.
 apiVersion: networking.k8s.io/v1
@@ -19,6 +19,9 @@ spec:
       http:
         paths:
           - {path: /api/auth,       pathType: Prefix, backend: {service: {name: auth-service,       port: {number: 8000}}}}
-          - {path: /api/students,   pathType: Prefix, backend: {service: {name: student-service,    port: {number: 8000}}}}
+          # /api/students : Ingress séparé api-students-https (préfixe retiré, voir middleware-strip-students.yaml)
           # Upload des photos (T24) : POST /api/attendance/sessions/{id}/photos
           - {path: /api/attendance, pathType: Prefix, backend: {service: {name: attendance-service, port: {number: 8000}}}}
+          # Page web (T23/T34, Deployment web de sprint05.yaml) : tout le reste. Traefik essaie d'abord
+          # le préfixe le plus long, donc /api/... ne passe jamais par ici.
+          - {path: /,               pathType: Prefix, backend: {service: {name: web,                port: {number: 8080}}}}

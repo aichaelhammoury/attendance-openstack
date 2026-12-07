@@ -1,0 +1,11 @@
+# T26 (correctif) — student-service n'a pas de préfixe dans son code : ses routes sont /students,
+# /modules/..., /official-lists/... (le nginx de la page web coupait déjà /api/students).
+# Sans ce middleware, l'Ingress transmettait /api/students/modules tel quel -> 404.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-api-students
+  namespace: attendance
+spec:
+  stripPrefix:
+    prefixes: ["/api/students"]
