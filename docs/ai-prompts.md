@@ -296,3 +296,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude
 - Prompt : « On commence T31 : prouver la rétention (objet de test avec X-Delete-After court qui disparaît, suppression des photos de référence quand un étudiant est retiré), les ACL par rôle (les enseignants ne lisent jamais Swift directement, seuls les comptes de service), et le chiffrement au repos (fichier .data sous /opt/stack/data/swift illisible) ; garder commandes et captures pour le rapport. Fichier de prompts, branche, puis étape par étape. »
 - Utilisation : infra/swift/t31-retention.sh (X-Delete-After 120 s → 404 → .data supprimé par l'expirer), nettoyage des portraits orphelins (services/storage-worker/app/purge_references.py, 11 tests, CronJob reference-janitor, rôle V8 reference_janitor), ACL Swift par compte dans Terraform + infra/swift/t31-acl.sh (32/32), infra/swift/t31-encryption.sh (fichier .data illisible, relecture identique), docs/t31-swift-policies.md.
+
+## Sprint 07 — T34 · Page de résultats (D)
+- Date : 2026-12-07
+- Outil : Claude
+- Prompt : « Commence ma T34 du Sprint 07 : page de résultats avec la liste P/A et la confiance, correction manuelle par l'enseignant (corrected_by, audit_log) et boutons d'export, d'après le contrat T04, en mode mock en attendant la T32. »
+- Utilisation : services/web (ResultsPage, appels T04 getSession/getAttendance/correctAttendance/downloadExport, téléchargement authentifié, API simulée P/A + PATCH + export CSV, 9 tests, 25 au total), docs/t34-resultats.md.

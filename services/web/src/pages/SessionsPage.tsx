@@ -83,6 +83,9 @@ export default function SessionsPage() {
               {isTeacher && (s.status === 'OPEN' || s.status === 'PROCESSING') && (
                 <Link className="button small" to={`/sessions/${s.id}/upload`}>Envoyer une photo</Link>
               )}
+              {s.status === 'READY' && (
+                <Link className="button small" to={`/sessions/${s.id}`}>Voir la liste</Link>
+              )}
             </div>
           </li>
         ))}

@@ -1,0 +1,96 @@
+# T34 – Page de résultats (Sprint 07)
+
+Responsable : D (Events & Frontend Lead).
+Contrat : `docs/T04-microservices/openapi/attendance-service.yaml` :
+- `GET /sessions/{id}` ;
+- `GET /sessions/{id}/attendance` ;
+- `PATCH /sessions/{id}/attendance/{student_id}` ;
+- `GET /sessions/{id}/export`.
+
+Les endpoints côté serveur viennent de T32 (B). En attendant, la page tourne sur l'API simulée, qui respecte le contrat. Elle marchera avec le vrai service sans changement.
+
+## Ce qui est livré
+
+| Élément | Fichier |
+| --- | --- |
+| Page `/sessions/{id}` : compteurs, liste P/A, score, filtres, correction, exports | `services/web/src/pages/ResultsPage.tsx` |
+| Lien « Voir la liste » sur les séances prêtes (READY) | `src/pages/SessionsPage.tsx` |
+| Appels T04 : `getSession`, `getAttendance`, `correctAttendance`, `downloadExport` | `src/api/endpoints.ts` |
+| Téléchargement authentifié (`apiFile`, nom lu dans `Content-Disposition`) | `src/api/client.ts` |
+| Types du contrat (`AttendanceSheet`, `AttendanceRecord`, `AttendanceCorrection`, `Counts`) | `src/api/types.ts` |
+| API simulée : liste P/A, PATCH, export CSV, 400/403/404/409 | `src/api/mock.ts` |
+| 9 tests (25 au total) | `src/app.test.tsx` |
+
+## Ce que voit l'enseignant
+
+1. **Compteurs** :
+   - présents ;
+   - absents ;
+   - à vérifier : score faible, ou reconnu sans être sur la liste officielle ;
+   - visages inconnus.
+2. **Liste triée par nom.** Pour chaque étudiant :
+   - Présent ou Absent ;
+   - le score de reconnaissance SFace (ex. « score 0,74 ») ou « Non reconnu sur les photos » ;
+   - la mention « Corrigé : raison » après une correction.
+3. **Filtres** : tous, présents, absents, à vérifier.
+4. **Correction** :
+   - « Corriger » ouvre un champ « Raison » (3 à 200 caractères, obligatoire), puis le bouton « Marquer présent » ou « Marquer absent » ;
+   - le serveur enregistre `source = MANUAL`, `corrected_by` (ID Keystone de l'enseignant) et la raison, et T32 l'écrit dans `audit_log` ;
+   - les compteurs se mettent à jour tout de suite.
+5. **Exports** : boutons « Exporter en CSV » et « Exporter en Excel ».
+   - Le fichier est téléchargé avec le JWT, puis enregistré sous le nom donné par le serveur (ex. `CLOUD-S5_2026-12-01.csv`).
+   - En cas d'erreur, le message du serveur (RFC 7807) s'affiche.
+6. **Section « Reconnus mais absents de la liste officielle »** : le champ `flagged` du contrat.
+
+## Choix
+
+| Choix | Pourquoi |
+| --- | --- |
+| Raison obligatoire pour toute correction | Le contrat l'exige (`reason`, 3 à 200 caractères), et l'audit doit expliquer chaque changement |
+| Seul l'enseignant de la séance corrige ; l'admin consulte | Le contrat T04 décrit une « correction manuelle par l'enseignant » ; l'API simulée renvoie 403 à l'admin |
+| « À vérifier » sous un score de 0,45 | Le seuil de présence (0,363, T08) laisse passer des correspondances faibles ; l'indication aide l'enseignant à relire ces cas d'abord. C'est la constante `LOW_CONFIDENCE`, à ajuster avec les mesures de T33 |
+| Score affiché tel quel (0,74), pas en pourcentage | C'est une similarité cosinus, pas une probabilité : un « 74 % » serait trompeur |
+| Téléchargement par `fetch` + Blob, pas un lien direct | L'API exige le JWT dans l'en-tête `Authorization`, ce qu'un simple lien ne peut pas envoyer |
+| Séance pas encore prête (409) : message clair et lien d'envoi | Tant que la reconnaissance tourne, la liste n'existe pas encore |
+| Liste en cartes, pas en tableau | L'enseignant peut corriger depuis son téléphone (mobile d'abord, comme T19/T24) |
+
+## API simulée (`VITE_API_MODE=mock`)
+
+- Séances READY : 12 étudiants fictifs.
+  - 9 présents et 3 absents ;
+  - un présent avec un score de 0,39, donc « à vérifier » ;
+  - un étudiant « flagged » ;
+  - 2 visages inconnus.
+- Les corrections restent en mémoire jusqu'au rechargement.
+- Export CSV : colonnes `cne;nom;prenom;statut`, comme dans le contrat.
+- Excel et PDF : 501 « produit par le vrai service (T32) ». Fabriquer un vrai fichier Excel demande le serveur.
+
+## Lancer et tester
+
+```bash
+cd services/web
+npm ci
+VITE_API_MODE=mock npm run dev     # prof.demo / demo, séance « Liste prête » → « Voir la liste »
+npm test                           # 25 tests
+npm run build
+```
+
+## Résultats (07/12/2026)
+
+`vitest` : **25 OK**, dont 9 pour T34 :
+- lien seulement sur les séances prêtes ;
+- P/A, score, « à vérifier », compteurs et section `flagged` ;
+- tri et filtres ;
+- correction d'un absent en présent : raison obligatoire, compteurs à jour, `source = MANUAL` et `corrected_by` côté serveur ;
+- admin en consultation seule, avec 403 sur le PATCH ;
+- 400 sans raison valable ;
+- 409 tant que la séance n'est pas prête ;
+- export CSV (nom de fichier, colonnes) ;
+- erreur affichée pour l'export Excel.
+
+`tsc` et `vite build` passent sans erreur.
+
+## Reste à faire
+
+- Brancher sur le vrai service quand T32 (B) sera fusionnée. Le PATCH de correction côté serveur reste à attribuer : T32 (B) ou T34 (D).
+- Bonus : miniatures des visages, quand les URL temporaires Swift de T31 (A) seront disponibles.

@@ -65,8 +65,8 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-/** Requête authentifiée (JSON ou FormData) ; sur 401, tente un refresh puis rejoue une fois. */
-export async function api<T>(path: string, options: Options = {}): Promise<T> {
+/** Envoie la requête ; sur 401, tente un refresh puis rejoue une fois. Lève ApiError si la réponse n'est pas 2xx. */
+async function authorized(path: string, options: Options): Promise<Response> {
   let res = await send(path, options);
   if (res.status === 401 && options.auth !== false) {
     if (await refreshSession()) {
@@ -77,5 +77,23 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     }
   }
   if (!res.ok) throw await toError(res);
+  return res;
+}
+
+/** Requête authentifiée (JSON ou FormData) ; réponse JSON. */
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  const res = await authorized(path, options);
   return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Nom de fichier proposé par le serveur (Content-Disposition: attachment; filename="..."). */
+export function filenameFrom(disposition: string | null): string | null {
+  const match = disposition?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/** Téléchargement authentifié d'un fichier (export CSV, Excel…) : le JWT ne peut pas passer par un simple lien. */
+export async function apiFile(path: string, accept: string): Promise<{ blob: Blob; filename: string | null }> {
+  const res = await authorized(path, { headers: { Accept: accept } });
+  return { blob: await res.blob(), filename: filenameFrom(res.headers.get('Content-Disposition')) };
 }
