@@ -18,6 +18,7 @@ from app.events import PublishError
 from app.photos import CheckedPhoto
 from app.recognition import PostgresRecognitionStore, TransientError, parse_event
 from app.repository import PostgresRepository, SessionClosed
+from app.sessions import session_detail
 
 ROOT = Path(__file__).resolve().parents[3]
 DSN = os.getenv("ATTENDANCE_TEST_DATABASE_URL")
@@ -324,3 +325,15 @@ def test_cloture_kafka_indisponible_rien_ne_change(db):
 def test_seance_inconnue(db):
     with pytest.raises(LookupError):
         close(str(uuid.uuid4()))
+
+
+def test_detail_suit_le_statut_apres_cloture(db):
+    amina = student(db, "Alaoui", "Amina")
+    sid, (p1,) = seance(db, [amina], photos=1)
+    detail = session_detail(DSN, uuid.UUID(sid))
+    assert (detail["status"], detail["photo_count"], detail["module_code"][:1]) == ("OPEN", 1, "M")
+    close(sid)
+    assert session_detail(DSN, uuid.UUID(sid))["status"] == "PROCESSING"
+    PostgresRecognitionStore(DSN, CapturePublisher()).save(event(sid, p1, [(amina, 0.9)]))
+    assert session_detail(DSN, uuid.UUID(sid))["status"] == "READY"
+    assert session_detail(DSN, uuid.uuid4()) is None

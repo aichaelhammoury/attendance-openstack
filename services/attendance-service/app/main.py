@@ -4,6 +4,7 @@ Contrat : docs/T04-microservices/openapi/attendance-service.yaml
   GET  /health/live, /health/ready
   GET  /api/attendance/sessions?module_id=…           (teacher du module ou admin)
   POST /api/attendance/sessions                        (teacher du module) → 201
+  GET  /api/attendance/sessions/{session_id}         (teacher de la séance ou admin) → détail et statut
   POST /api/attendance/sessions/{session_id}/photos   (teacher de la séance) → 202 + photo.uploaded
   POST /api/attendance/sessions/{session_id}/close    (teacher de la séance) → fin de l'envoi des photos
   GET  /api/attendance/sessions/{session_id}/photos   (teacher de la séance ou admin)
@@ -44,7 +45,7 @@ from app.repository import (
     SessionClosed,
     SessionNotFound,
 )
-from app.sessions import SessionCreate, create_session, list_sessions
+from app.sessions import SessionCreate, create_session, list_sessions, session_detail
 from app.worker import Health
 from app.worker import start as start_worker
 
@@ -171,6 +172,16 @@ def ready(repo: Repo, publisher: Pub) -> JSONResponse:
     ok = all(checks.values())
     body = {"status": "ok" if ok else "unavailable", "service": SERVICE, "version": VERSION, "checks": checks}
     return JSONResponse(body, status_code=200 if ok else 503)
+
+
+@app.get(PREFIX + "/sessions/{session_id}")
+def get_session(session_id: uuid.UUID, user: User, repo: Repo) -> dict[str, Any]:
+    """Détail et statut de la séance (OPEN, PROCESSING, READY, FAILED) : l'UI le suit après /close."""
+    _session_for(repo, session_id, user, allow_admin=True)
+    detail = session_detail(get_settings().database_url, session_id)
+    if detail is None:  # supprimée entre les deux lectures
+        raise ProblemError(404, "Séance introuvable", slug="not-found")
+    return detail
 
 
 @app.get(PREFIX + "/sessions/{session_id}/photos")

@@ -104,6 +104,19 @@ def test_admin_autorise_autre_enseignant_refuse(att_client):
     assert att_client.get(url()).status_code == 401
 
 
+def test_detail_de_la_seance(att_client, monkeypatch):
+    detail = {"id": SESSION, "module_code": "ASC-GI4", "status": "PROCESSING", "photo_count": 2}
+    monkeypatch.setattr(main, "session_detail", lambda _dsn, sid: {**detail, "id": str(sid)})
+    one = f"/api/attendance/sessions/{SESSION}"
+    r = att_client.get(one, headers=auth())
+    assert r.status_code == 200 and r.json()["status"] == "PROCESSING"
+    assert att_client.get(one, headers=auth(ADMIN, ["admin"])).status_code == 200
+    assert att_client.get(one, headers=auth(OTHER_TEACHER)).status_code == 403
+    assert att_client.get(one).status_code == 401
+    unknown = "/api/attendance/sessions/33333333-3333-4333-8333-333333333333"
+    assert att_client.get(unknown, headers=auth()).status_code == 404
+
+
 def test_terminer_la_seance(att_client):
     r = att_client.post(url(SESSION, "close"), headers=auth())
     assert r.status_code == 200
