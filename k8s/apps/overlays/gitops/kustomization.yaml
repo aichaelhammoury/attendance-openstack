@@ -27,21 +27,21 @@ patches:
       - op: add
         path: /spec/template/spec/imagePullSecrets
         value: [{name: ghcr-pull}]
-  - target: {kind: CronJob}   # T31 : reference-janitor, même image GHCR privée
+  - target: {kind: CronJob} # T31 : reference-janitor, même image GHCR privée
     patch: |-
       - op: add
         path: /spec/jobTemplate/spec/template/spec/imagePullSecrets
         value: [{name: ghcr-pull}]
 images:
   - name: ghcr.io/aichaelhammoury/attendance-auth-service
-    newTag: sha-3b02cb9
+    newTag: sha-b6aa63e
   - name: ghcr.io/aichaelhammoury/attendance-student-service
-    newTag: sha-3b02cb9
+    newTag: sha-b6aa63e
   - name: ghcr.io/aichaelhammoury/attendance-storage-worker
-    newTag: sha-3b02cb9
+    newTag: sha-b6aa63e
   - name: ghcr.io/aichaelhammoury/attendance-face-recognition-service
-    newTag: sha-3b02cb9
+    newTag: sha-b6aa63e
   - name: ghcr.io/aichaelhammoury/attendance-attendance-service
-    newTag: sha-3b02cb9
+    newTag: sha-b6aa63e
   - name: ghcr.io/aichaelhammoury/attendance-web
-    newTag: sha-3b02cb9
+    newTag: sha-b6aa63e
