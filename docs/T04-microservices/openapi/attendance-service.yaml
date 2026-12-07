@@ -188,6 +188,37 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
+  /sessions/{session_id}/close:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [Upload]
+      summary: Terminer la séance (teacher de la séance) — plus aucune photo, lance la comparaison P/A (T32)
+      description: |
+        Appelé par la page d'upload quand l'enseignant a envoyé toutes ses photos. OPEN → PROCESSING ;
+        la comparaison est faite quand la dernière photo est traitée (READY, ou FAILED si toutes ont échoué),
+        ou tout de suite si elles le sont déjà. Un second appel ne change rien et renvoie le statut actuel.
+      responses:
+        '200':
+          description: Statut de la séance après la clôture
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session_id, status]
+                properties:
+                  session_id: { type: string, format: uuid }
+                  status: { type: string, enum: [PROCESSING, READY, FAILED] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Aucune photo envoyée (no-photos)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
   /sessions/{session_id}/recognized:
     parameters:
       - $ref: '#/components/parameters/SessionId'
@@ -331,8 +362,8 @@ components:
             status:
               type: string
               description: |
-                OPEN = pas encore de photo ; PROCESSING = au moins une photo en cours ;
-                READY = liste P/A générée ; FAILED = toutes les photos ont échoué
+                OPEN = l'enseignant envoie ses photos ; PROCESSING = séance terminée (POST /close),
+                reconnaissance en cours ; READY = liste P/A générée ; FAILED = toutes les photos ont échoué
               enum: [OPEN, PROCESSING, READY, FAILED]
             official_list_version: { type: integer }
             photo_count: { type: integer }

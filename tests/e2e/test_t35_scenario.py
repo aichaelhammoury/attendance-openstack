@@ -48,6 +48,8 @@ class FakeApi(BaseHTTPRequestHandler):
         if self.path.endswith("/photos"):
             assert self.headers["Content-Type"].startswith("multipart/form-data; boundary=")
             return self.reply(202, {"id": "photo-1", "status": "UPLOADED"})
+        if self.path.endswith("/close"):
+            return self.reply(200, {"session_id": SESSION, "status": "PROCESSING"})
         self.reply(404)
 
     def do_GET(self):
@@ -109,10 +111,11 @@ def args(tmp_path, base, attendu):
 def test_flux_complet_reussi(server, tmp_path, monkeypatch):
     monkeypatch.setenv("T35_PASSWORD", "secret")
     assert t35.main(args(tmp_path, server, "cne;statut\nC1;P\nC2;A\n")) == 0
-    assert FakeApi.calls[:3] == [
+    assert FakeApi.calls[:4] == [
         "POST /api/auth/login",
         "POST /api/attendance/sessions",
         f"POST /api/attendance/sessions/{SESSION}/photos",
+        f"POST /api/attendance/sessions/{SESSION}/close",
     ]
     assert FakeApi.polls == {"photos": 2, "attendance": 2}  # attente, puis 409 avant la liste
     assert (tmp_path / "exports" / f"t35-{SESSION}.csv").exists()

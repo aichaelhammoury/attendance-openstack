@@ -1,4 +1,4 @@
-"""Séances (Sprint 05, PR #41) : liste et création d'une séance par l'enseignant.
+"""Séances (Sprint 05, PR #41) : liste, détail et création d'une séance par l'enseignant.
 
 L'upload des photos reste dans main.py (T24). Requêtes sur le schéma de la migration V4.
 """
@@ -42,6 +42,24 @@ def list_sessions(dsn: str, module_id: UUID, user: Principal) -> list[dict[str, 
             """,
             (module_id, user.has_any("admin"), user.id),
         ).fetchall()
+
+
+SQL_SESSION_DETAIL = """
+SELECT s.id, s.module_id, m.code AS module_code, s.session_date AS date, s.start_time, s.end_time,
+       s.room, s.status, s.teacher_id, s.created_at, s.official_list_version,
+       (SELECT count(*) FROM attendance.class_photos p WHERE p.session_id = s.id) AS photo_count
+FROM attendance.sessions s JOIN students.modules m ON m.id = s.module_id
+WHERE s.id = %s
+"""
+
+
+def session_detail(dsn: str, session_id: UUID) -> dict[str, Any] | None:
+    """GET /sessions/{id} (contrat T04) : la page d'upload suit le statut, la page de résultats l'en-tête.
+
+    Les droits (enseignant de la séance ou admin) sont vérifiés avant, dans main.py.
+    """
+    with _connect(dsn) as db:
+        return db.execute(SQL_SESSION_DETAIL, (session_id,)).fetchone()
 
 
 def create_session(dsn: str, body: SessionCreate, user: Principal) -> dict[str, Any]:

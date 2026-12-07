@@ -5,6 +5,7 @@ Chemin testé, uniquement par les API publiques (comme l'application web) :
   1. auth-service      POST /api/auth/login                       → jeton de l'enseignant
   2. attendance-service POST /api/attendance/sessions             → séance neuve (liste officielle copiée)
   3. attendance-service POST /sessions/{id}/photos                → photo.uploaded (Kafka)
+     puis POST /sessions/{id}/close : l'enseignant a fini d'envoyer ses photos (comme la page d'upload)
   4. storage-worker (Swift, photo.stored) → reconnaissance (faces.recognized) → attendance-service (T27)
      attente : GET /sessions/{id}/photos jusqu'à RECOGNIZED ou FAILED
   5. T32 : GET /sessions/{id}/attendance (409 tant que la comparaison n'est pas faite)
@@ -287,6 +288,8 @@ def run(args) -> int:
             },
         )
         step(f"3. Photo {p.name} envoyée : {photo.get('id')} ({photo.get('status')})")
+    closed = api.json("POST", f"/api/attendance/sessions/{session_id}/close")
+    step(f"3. Séance terminée (plus de photo) : {closed.get('status')}")
 
     # 4. Attente du traitement (Swift → reconnaissance → T27)
     deadline = time.monotonic() + args.timeout

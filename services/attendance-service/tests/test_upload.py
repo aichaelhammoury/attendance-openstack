@@ -8,6 +8,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jsonschema import Draft202012Validator, FormatChecker
 
+from app.repository import SessionInfo
 from tests.conftest import (
     ADMIN,
     OTHER_TEACHER,
@@ -127,6 +128,21 @@ def test_seance_inconnue_404(client):
 def test_id_de_seance_mal_forme_400(client):
     r = upload(client, url="/api/attendance/sessions/pas-un-uuid/photos")
     assert r.status_code == 400
+
+
+def test_seance_terminee_par_l_enseignant_409(client, repo):
+    repo.sessions[SESSION] = SessionInfo(SESSION, TEACHER, "PROCESSING")  # POST /close déjà fait
+    r = upload(client)
+    assert r.status_code == 409
+    assert "PROCESSING" in r.json()["detail"]
+
+
+def test_cloture_entre_la_verification_et_l_insertion_409(client, repo):
+    """La route voit OPEN, mais la clôture passe avant l'INSERT : revérifié sous le verrou."""
+    real = repo.get_session
+    repo.get_session = lambda sid: SessionInfo(sid, TEACHER, "OPEN") if sid == SESSION else real(sid)
+    repo.sessions[SESSION] = SessionInfo(SESSION, TEACHER, "PROCESSING")
+    assert upload(client).status_code == 409
 
 
 def test_seance_deja_traitee_409(client):
