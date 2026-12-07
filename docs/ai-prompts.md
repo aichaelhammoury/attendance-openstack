@@ -308,6 +308,7 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude Code
 - Prompt : « Commencer le sprint 7 » (énoncé du Sprint 07 collé), « moi toujours c'est la personne E ».
 - Utilisation : tests/e2e/t35_flux_complet.py (test de bout en bout par les API publiques et l'Ingress HTTPS : connexion, séance, upload, attente, liste P/A comparée à l'attendu, exports CSV et Excel), tests sans cluster (comparaison et scénario contre une fausse API) dans le job CI e2e-outils, docs/t35-integration.md (prérequis par personne, lancement par port-forward, déroulé de la démo, liste de prises de la vidéo). Vérifié sur le cluster jusqu'à la connexion (T32 pas encore livrée).
+- Suite (7 déc., soir) : prompts « lance T35 », « corrige le teacher_id », « corrige l'année », « prépare la PR des résultats ». Claude a lancé le test sur le cluster, diagnostiqué les échecs (e-mail Keystone, teacher_id et academic_year du module, bug T32 à plusieurs photos) dans le code et en lecture seule dans PostgreSQL, appliqué avec mon accord les deux corrections de données (une ligne chacune) et rédigé le §6 de docs/t35-integration.md.
 ## Sprint 07 — T34 · Page de résultats (D)
 - Date : 2026-12-07
 - Outil : Claude
