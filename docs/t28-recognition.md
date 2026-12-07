@@ -44,3 +44,17 @@ Le worker attend l'accusé de publication Kafka, enregistre le traitement dans P
 ```
 
 Le test de traitement de `LN03/IMG_9560.png` avec la copie locale de la photo, les 27 références du benchmark dans un pgvector isolé et un seuil cosinus de 0,363 a renvoyé 14 détections. Les 13 UUID attendus ont été reconnus, aucun UUID absent n'a été annoncé et une détection est restée inconnue. Rejouer le même événement a laissé une seule publication dans le récepteur de test. Ce test couvre une seule séance et simule la publication Kafka.
+
+## Test commun sur le cluster (6 déc. 2026)
+
+Image `sha-cf5198f` déployée par Argo CD, photo `LN04/IMG_9719` (3 024 × 4 032 px) dans `class-photos`, 27 étudiants de test inscrits (identités `LN04-NN`, données de B dans la PR #54), embeddings T18 calculés sur la base du cluster, `photo.stored` publié par l'outil de D (`scripts/kafka/t28_session.py`).
+
+| Mesure | Attendu (essai local) | Obtenu sur le cluster |
+| --- | --- | --- |
+| Statut | `COMPLETED` | `COMPLETED` |
+| Visages détectés | 16 | 16 |
+| Étudiants reconnus | 14 | 14, mêmes UUID et mêmes scores (0,522 à 0,737) |
+| Visages inconnus | 2 | 2 |
+| Enregistrement par T27 (`attendance.recognized_faces`) | 14 | 14 |
+
+Les deux inconnus sont un étudiant tête baissée (meilleur score 0,32, sous le seuil : probable faux absent, à étudier en T33) et une fausse détection voisine (0,12). Le traitement a pris 15,3 s, contre 2,3 à 3,9 s mesurées en T08 : la photo PNG de 14 Mo est téléchargée depuis Swift et le pod est limité à un CPU. La page d'upload compresse en JPEG 2 560 px, ce qui réduira ce temps ; à remesurer pour T38 et T40. Le pod est resté `1/1 Running` sans redémarrage. Preuve : `docs/captures/sprint06/t28-test-ln04.txt`.
