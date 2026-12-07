@@ -54,11 +54,18 @@ C a relevé à la main les visages restés inconnus sur les photos des 5 séance
 
 Ces personnes **ne sont pas ajoutées aux références**. Les identifier irait contre leur choix. Le service se comporte ici comme prévu : sans référence ni consentement actif (`faces.consents.revoked_at IS NULL`, T28), un visage reste inconnu et compte seulement dans `unknown_faces`. Il n'est jamais rattaché à un étudiant. C'est aussi ce qui se passera pour un étudiant qui refuse ou retire son consentement.
 
-## Liste attendue pour T35
+## Listes attendues pour T35
 
-`tests/e2e/attendus/ln04_img9719.csv` donne la liste P/A de la photo LN04/IMG_9719 : **15 présents sur 27**. Ce sont les 14 reconnus du test cluster T28, plus LN04000020 (000320), l'étudiant tête baissée.
+Les photos doivent être envoyées en **JPEG 2 560 px**, comme le fait la page d'upload, car un PNG de 14 Mo dépasse la limite de 8 Mo. `t33_annotation_sheets.as_uploaded()` produit ces JPEG (0,8 Mo chacun).
 
-La photo doit être envoyée en **JPEG 2 560 px**, comme le fait la page d'upload, car le PNG de 14 Mo dépasse la limite de 8 Mo. Sur ce JPEG, le service reconnaît bien les 15 présents, sans faux présent et sans inconnu.
+| Fichier | Photos à envoyer | Attendu |
+| --- | --- | --- |
+| `tests/e2e/attendus/ln04_seance.csv` (**démo, séance complète**) | IMG_9716, 9717, 9718, 9719 et 9720 | 24 P, 3 A (LN04000005, 000007, 000014) |
+| `tests/e2e/attendus/ln04_img9719.csv` (test rapide) | IMG_9719 seule | 15 P, 12 A |
+
+Une séance accepte 5 photos au plus, alors que LN04 en a 7. Il suffit de 3 photos bien choisies pour voir les 24 présents. Parmi les jeux de 5 photos, IMG_9716 à IMG_9720 est l'un de ceux qui laissent le moins d'étudiants visibles sur une seule photo : seul LN04000010 est dans ce cas. Avec ces 5 JPEG, le service retrouve les 24 présents, sans faux présent.
+
+Pour IMG_9719 seule, les 15 présents sont les 14 reconnus du test cluster T28, plus LN04000020 (000320), l'étudiant tête baissée. Il n'est reconnu que sur le JPEG.
 
 ## Limites
 

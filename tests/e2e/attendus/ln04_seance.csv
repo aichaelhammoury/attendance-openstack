@@ -1,0 +1,32 @@
+# T35 — Liste attendue pour la SÉANCE LN04 complète (séance LN04-TEST, identités LN04-NN = ID du dataset triés).
+# P = étudiant présent dans la salle (vérité terrain annotée par C, T33), A = absent. 24 P sur 27.
+# À utiliser avec les 5 photos IMG_9716 à IMG_9720 en JPEG 2560 px (limite : 5 photos par séance, 8 Mo par photo).
+# Ces 5 photos suffisent : à elles cinq, elles montrent les 24 présents (vérifié avec le service, seuil 0,363).
+cne;statut
+LN04000001;P
+LN04000002;P
+LN04000003;P
+LN04000004;P
+LN04000005;A
+LN04000006;P
+LN04000007;A
+LN04000008;P
+LN04000009;P
+LN04000010;P
+LN04000011;P
+LN04000012;P
+LN04000013;P
+LN04000014;A
+LN04000015;P
+LN04000016;P
+LN04000017;P
+LN04000018;P
+LN04000019;P
+LN04000020;P
+LN04000021;P
+LN04000022;P
+LN04000023;P
+LN04000024;P
+LN04000025;P
+LN04000026;P
+LN04000027;P
