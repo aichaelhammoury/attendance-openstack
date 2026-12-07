@@ -290,3 +290,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude Code
 - Prompt : « En attendant Wassima pour les autres, est-ce que tu peux envoyer des pull requests ? » (énoncé du Sprint 06 collé plus tôt).
 - Utilisation : docs/sprint06-suivi.md (état des tâches A à E, dépendances entre PR, checklist de la revue avec la preuve attendue pour chaque point).
+
+## Sprint 07 — T35 · Tests d'intégration et démo complète (E)
+- Date : 2026-12-07
+- Outil : Claude Code
+- Prompt : « Commencer le sprint 7 » (énoncé du Sprint 07 collé), « moi toujours c'est la personne E ».
+- Utilisation : tests/e2e/t35_flux_complet.py (test de bout en bout par les API publiques et l'Ingress HTTPS : connexion, séance, upload, attente, liste P/A comparée à l'attendu, exports CSV et Excel), tests sans cluster (comparaison et scénario contre une fausse API) dans le job CI e2e-outils, docs/t35-integration.md (prérequis par personne, lancement par port-forward, déroulé de la démo, liste de prises de la vidéo). Vérifié sur le cluster jusqu'à la connexion (T32 pas encore livrée).

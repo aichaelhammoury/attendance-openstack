@@ -1,0 +1,6 @@
+# T35 — Liste attendue pour la photo LN04/IMG_9719 (séance LN04-TEST, docs/sprint06-test-ln04.md).
+# Une ligne par étudiant de la liste officielle : cne;statut (P = sur la photo, A = absent).
+# À remplir par C d'après les étiquettes du dataset (14 présents sur 27), puis copier en ln04_img9719.csv.
+cne;statut
+LN04000001;P
+LN04000002;A
