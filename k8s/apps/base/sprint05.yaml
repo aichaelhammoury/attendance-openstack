@@ -62,7 +62,9 @@ data:
       location = /health/live { return 200 "ok\n"; }
       location /api/auth/ { proxy_pass http://auth-service:8000; }
       location /api/students/ { proxy_pass http://student-service:8000/; }
-      location /api/attendance/ { proxy_pass http://attendance-service:8000/; }
+      # Sans « / » final : nginx garde le chemin complet. attendance-service attend le préfixe
+      # /api/attendance (T24) ; avec « :8000/ », il recevait /sessions/... et répondait 404.
+      location /api/attendance/ { proxy_pass http://attendance-service:8000; }
       location / { try_files $uri $uri/ /index.html; }
     }
 ---
@@ -77,6 +79,10 @@ spec:
   template:
     metadata:
       labels: {app.kubernetes.io/name: web}
+      annotations:
+        # nginx ne relit pas sprint05-web-proxy quand elle change : changer cette valeur à chaque
+        # modification du proxy, pour qu'Argo CD recrée les pods web.
+        attendance/proxy-version: "2"
     spec:
       automountServiceAccountToken: false
       securityContext:

@@ -129,3 +129,25 @@ Sur une base PostgreSQL jetable (V1 + V7) : 8 OK, dont les 2 nouveaux :
 - Cette branche contient T32 (#61) en attendant sa fusion ; une fois #61 fusionnée, la PR #60 ne montre plus que T34.
 - Essai de bout en bout sur le cluster (page → vraie liste → correction → export) quand #61 et #60 seront déployées.
 - Bonus : miniatures des visages, quand les URL temporaires Swift de T31 (A) seront disponibles.
+
+## Sur le cluster : correction du proxy de la page web
+
+La page web (Deployment `web`, `k8s/apps/base/sprint05.yaml`) envoie ses appels `/api/...` à un nginx qui les transmet aux services.
+La ligne d'attendance-service se terminait par `/` (`proxy_pass http://attendance-service:8000/;`).
+Avec ce `/`, nginx retire le préfixe : `/api/attendance/sessions/...` arrivait sous la forme `/sessions/...`, alors qu'attendance-service attend le préfixe complet (T24). Toute la partie séances de la page répondait donc 404 sur le cluster : liste des séances, upload, résultats, correction, exports.
+
+Reproduit en local avec la même configuration nginx et un faux service qui renvoie le chemin reçu :
+
+| Appel de la page | Reçu par le service, avant | Après |
+| --- | --- | --- |
+| `/api/auth/login` | `/api/auth/login` | inchangé |
+| `/api/students/modules` | `/modules` (student-service n'a pas de préfixe) | inchangé |
+| `/api/attendance/sessions/abc/attendance` | `/sessions/abc/attendance` (404) | `/api/attendance/sessions/abc/attendance` |
+
+nginx ne relit pas sa configuration quand la ConfigMap change. L'annotation `attendance/proxy-version` du Deployment `web` force donc Argo CD à recréer les pods.
+
+Accès à la page pour la démo, comme au Sprint 05 :
+
+```sh
+kubectl -n attendance port-forward --address 0.0.0.0 svc/web 8080:8080
+```
