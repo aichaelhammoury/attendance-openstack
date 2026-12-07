@@ -1,0 +1,16 @@
+[22:31:38] Liste attendue : 27 étudiants, 24 présents
+[22:31:40] 1. Connecté (auth-service) en tant que teacher-demo
+[22:31:41] 2. Séance d2076af7-1845-41c6-8c08-42d22b34cb51
+[22:31:49] 3. Photo LN04_IMG_9716.jpg envoyée : fee9847e-16bb-5157-acba-0c3cba2465c6 (UPLOADED)
+[22:31:58] 3. Photo LN04_IMG_9717.jpg envoyée : 59b94b09-9a23-5b13-bfac-255993cf1a12 (UPLOADED)
+[22:32:06] 3. Photo LN04_IMG_9718.jpg envoyée : e01d434a-b612-5cce-991e-a099c8befa97 (UPLOADED)
+[22:32:14] 3. Photo LN04_IMG_9719.jpg envoyée : aad43d79-ff1a-536c-ab97-934c0f210452 (UPLOADED)
+[22:32:22] 3. Photo LN04_IMG_9720.jpg envoyée : 95ba4e6b-0841-5bce-a956-76c988a9e5e4 (UPLOADED)
+[22:32:24] 3. Séance terminée (plus de photo) : PROCESSING
+[22:32:31] 4. Photos traitées en 50 s : ['RECOGNIZED', 'RECOGNIZED', 'RECOGNIZED', 'RECOGNIZED', 'RECOGNIZED']
+[22:32:31] 5. Liste P/A produite 1 s après la reconnaissance : {'on_official_list': 27, 'present': 24, 'absent': 3, 'flagged': 0, 'unknown_faces': 3}
+6. Comparaison : 27/27 statuts corrects ; précision 1.0, rappel 1.0
+[22:32:32] 7. Export csv : 836 octets attachment; filename="LN04-TEST_2026-12-07.csv"
+[22:32:34] 7. Export xlsx : 5651 octets attachment; filename="LN04-TEST_2026-12-07.xlsx"
+
+RÉUSSI : flux complet en 56 s, séance d2076af7-1845-41c6-8c08-42d22b34cb51
