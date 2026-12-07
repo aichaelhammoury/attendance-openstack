@@ -319,3 +319,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude
 - Prompt : « Commence ma T34 du Sprint 07 : page de résultats avec la liste P/A et la confiance, correction manuelle par l'enseignant (corrected_by, audit_log) et boutons d'export, d'après le contrat T04, en mode mock en attendant la T32. »
 - Utilisation : services/web (ResultsPage, appels T04 getSession/getAttendance/correctAttendance/downloadExport, téléchargement authentifié, API simulée P/A + PATCH + export CSV, 9 tests, 25 au total) ; attendance-service : PATCH de correction (app/corrections.py, audit_log, 16 tests) ; docs/t34-resultats.md.
+
+## Sprint 07 — T33 · Réglage de la précision (C)
+- Date : 2026-12-07
+- Outil : Claude (Claude Code)
+- Prompt : « c quoi la suite pour sprint 7 » puis « ok » (préparation des planches d'annotation et évaluation).
+- Utilisation : scripts/t33_annotation_sheets.py (planches portrait / visages par séance, simulation de la compression de la page d'upload), scripts/t33_evaluate.py (précision et rappel par séance sur une grille seuil × confiance, choix sur LN01–LN03 et contrôle sur LN04–LN05), docs/t33-precision.md. La vérité terrain a été annotée et vérifiée par C sur les planches et les photos d'origine (une proposition du modèle corrigée).

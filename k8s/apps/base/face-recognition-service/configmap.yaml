@@ -20,6 +20,6 @@ data:
   OMP_NUM_THREADS: "1"              # mesure T08 sur un thread : CPU prévisible, pas de surallocation
   TMPDIR: "/tmp"                    # seul dossier inscriptible ; T28 n'y écrit rien (photo en mémoire)
   # Seuils T28 (C) : sans FACE_SIMILARITY_THRESHOLD le worker refuse de démarrer (/health/ready en 503).
-  FACE_SIMILARITY_THRESHOLD: "0.363"  # cosinus SFace, réglage initial T08 ; à ajuster en T33
+  FACE_SIMILARITY_THRESHOLD: "0.363"  # cosinus SFace (T08), validé en T33 : 0 erreur de 0.26 à 0.59
   FACE_MIN_SIZE: "20"                 # px, configuration A de T23
   FACE_DETECTION_THRESHOLD: "0.6"     # confiance YuNet, configuration A de T23

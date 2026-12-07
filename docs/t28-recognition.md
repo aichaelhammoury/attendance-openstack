@@ -16,7 +16,7 @@ Les noms principaux sont ceux de la ConfigMap et du Secret de T30 (`k8s/apps/bas
 | `OS_AUTH_URL`, `OS_USERNAME`, `OS_PASSWORD`, `OS_PROJECT_NAME`… | Cluster : authentification Keystone de `svc-recognition` par variables d'environnement, sans `clouds.yaml`. |
 | `OS_CLOUD`, `OS_CLIENT_CONFIG_FILE` | Local : profil `clouds.yaml`, `attendance-swift` par défaut quand `OS_AUTH_URL` est absent. Le compte doit pouvoir lire `class-photos`. |
 | `FACE_MODELS_DIR` | Dossier des deux fichiers ONNX. L'image les intègre dans `/models` (SHA-256 vérifié au build). En local, le défaut est `data/models`. |
-| `FACE_SIMILARITY_THRESHOLD` | Seuil cosinus **obligatoire** : sans lui, le worker ne démarre pas et `/health/ready` reste à 503. `0.363` dans la ConfigMap reprend le réglage initial de T08. Il sera réglé en T33. |
+| `FACE_SIMILARITY_THRESHOLD` | Seuil cosinus **obligatoire** : sans lui, le worker ne démarre pas et `/health/ready` reste à 503. `0.363` dans la ConfigMap reprend le réglage de T08, validé en T33 (`docs/t33-precision.md`). |
 | `FACE_MIN_SIZE`, `FACE_DETECTION_THRESHOLD` | Paramètres YuNet. Les valeurs initiales de T23 sont `20` et `0.6`. |
 
 Le rôle PostgreSQL du worker a besoin de `SELECT` sur `faces.embeddings` et `faces.consents`, de `SELECT, INSERT, UPDATE` sur `faces.recognition_jobs` et de `SELECT, INSERT` sur `faces.processed_events`. Ce sont exactement les droits du rôle `face_recognition` de la migration V5. Les permissions d'écriture de T18 servent au calcul des références et ne sont pas utilisées par le worker T28.
@@ -57,4 +57,4 @@ Image `sha-cf5198f` déployée par Argo CD, photo `LN04/IMG_9719` (3 024 × 4 03
 | Visages inconnus | 2 | 2 |
 | Enregistrement par T27 (`attendance.recognized_faces`) | 14 | 14 |
 
-Les deux inconnus sont un étudiant tête baissée (meilleur score 0,32, sous le seuil : probable faux absent, à étudier en T33) et une fausse détection voisine (0,12). Le traitement a pris 15,3 s, contre 2,3 à 3,9 s mesurées en T08 : la photo PNG de 14 Mo est téléchargée depuis Swift et le pod est limité à un CPU. La page d'upload compresse en JPEG 2 560 px, ce qui réduira ce temps ; à remesurer pour T38 et T40. Le pod est resté `1/1 Running` sans redémarrage. Preuve : `docs/captures/sprint06/t28-test-ln04.txt`.
+Les deux inconnus sont un étudiant tête baissée (meilleur score 0,32, sous le seuil ; reconnu sur une autre photo de la séance, voir T33) et une fausse détection voisine (0,12). Le traitement a pris 15,3 s, contre 2,3 à 3,9 s mesurées en T08 : la photo PNG de 14 Mo est téléchargée depuis Swift et le pod est limité à un CPU. La page d'upload compresse en JPEG 2 560 px, ce qui réduira ce temps ; à remesurer pour T38 et T40. Le pod est resté `1/1 Running` sans redémarrage. Preuve : `docs/captures/sprint06/t28-test-ln04.txt`.
