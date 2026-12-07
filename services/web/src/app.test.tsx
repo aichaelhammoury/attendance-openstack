@@ -287,12 +287,14 @@ describe('liste de présence (T34)', () => {
     await waitFor(() => expect(downloads).toEqual(['CLOUD-S5_2026-12-01.csv']));
     const calls = vi.mocked(URL.createObjectURL).mock.calls;
     const blob = calls[calls.length - 1][0] as Blob;
-    // FileReader : dans jsdom, Response ne sait pas lire un Blob
-    const text = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.readAsText(blob);
-    });
+    // Selon la version de Node, le Blob vient de Node (blob.text()) ou de jsdom (FileReader seulement)
+    const text = typeof blob.text === 'function'
+      ? await blob.text()
+      : await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.readAsText(blob);
+      });
     expect(blob.type).toContain('text/csv');
     expect(text.split('\r\n')[0]).toBe('cne;nom;prenom;statut');
     expect(text).toContain(';DAOUDI;Omar;A');
