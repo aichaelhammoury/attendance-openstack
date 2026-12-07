@@ -1,4 +1,4 @@
-"""attendance-service : upload des photos de classe (T24, Sprint 05).
+"""attendance-service : séances, photos de classe, présences P/A et export (T24, T27, T32).
 
 Contrat : docs/T04-microservices/openapi/attendance-service.yaml
   GET  /health/live, /health/ready
@@ -7,8 +7,13 @@ Contrat : docs/T04-microservices/openapi/attendance-service.yaml
   POST /api/attendance/sessions/{session_id}/photos   (teacher de la séance) → 202 + photo.uploaded
   GET  /api/attendance/sessions/{session_id}/photos   (teacher de la séance ou admin)
   GET  /api/attendance/sessions/{session_id}/recognized (teacher de la séance ou admin) — T27
-Consommateur Kafka faces.recognized (T27, app/worker.py) lancé au démarrage si CONSUMER_ENABLED=true.
-Les autres routes (présences, export) arrivent avec T32 et T34.
+  GET  /api/attendance/sessions/{session_id}/attendance?status=P|A (teacher de la séance ou admin) — T32
+  GET  /api/attendance/sessions/{session_id}/export?format=csv|xlsx (teacher de la séance ou admin) — T32
+  PATCH /api/attendance/sessions/{session_id}/attendance/{student_id} (teacher de la séance) — T34
+Consommateur Kafka faces.recognized (T27, app/worker.py) lancé au démarrage si CONSUMER_ENABLED=true ;
+la dernière photo traitée d'une séance déclenche la comparaison P/A et attendance.generated (T32).
+La correction manuelle (PATCH, T34) passe la ligne en MANUAL et écrit dans auth.audit_log
+(app/corrections.py).
 """
 
 import logging
@@ -16,13 +21,16 @@ import os
 import threading
 import uuid
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, File, Header, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, File, Header, Query, UploadFile
+from fastapi.responses import JSONResponse, Response
 
+from app.attendance import AttendanceStore, PostgresAttendanceStore, SessionNotReady
 from app.config import get_settings
+from app.corrections import CorrectionBody, CorrectionStore, PostgresCorrectionStore, StudentNotOnList
 from app.events import KafkaPublisher, Publisher, PublishError, photo_uploaded_headers
+from app.export import CSV_TYPE, XLSX_TYPE, filename, to_csv, to_xlsx
 from app.guard import Credentials, JwksKeySource, JwtGuard, Principal
 from app.photos import read_photo
 from app.problems import ProblemError, install_problem_handlers
@@ -48,7 +56,10 @@ async def lifespan(_app):
     stop = threading.Event()
     if settings.consumer_enabled:
         logging.basicConfig(level=logging.INFO)
-        store = PostgresRecognitionStore(settings.database_url)
+        # Producteur dédié au consommateur : il publie attendance.generated (T32)
+        store = PostgresRecognitionStore(
+            settings.database_url, KafkaPublisher(settings.kafka_bootstrap, settings.kafka_timeout_s)
+        )
         health.thread = threading.Thread(
             target=start_worker, args=(settings, store, stop, health), name="faces-recognized", daemon=True
         )
@@ -71,6 +82,8 @@ class _Lazy:
     repo: Repository | None = None
     publisher: Publisher | None = None
     recognition: RecognitionStore | None = None
+    attendance: AttendanceStore | None = None
+    corrections: CorrectionStore | None = None
 
 
 def get_guard() -> JwtGuard:
@@ -99,6 +112,18 @@ def get_recognition_store() -> RecognitionStore:
     return _Lazy.recognition
 
 
+def get_attendance_store() -> AttendanceStore:
+    if _Lazy.attendance is None:
+        _Lazy.attendance = PostgresAttendanceStore(get_settings().database_url)
+    return _Lazy.attendance
+
+
+def get_correction_store() -> CorrectionStore:
+    if _Lazy.corrections is None:
+        _Lazy.corrections = PostgresCorrectionStore(get_settings().database_url)
+    return _Lazy.corrections
+
+
 def current_user(credentials: Credentials, guard: Annotated[JwtGuard, Depends(get_guard)]) -> Principal:
     """JWT RS256 d'auth-service vérifié localement (guard.py de T17) : 401 si absent, invalide ou expiré."""
     return guard.authenticate(credentials)
@@ -108,6 +133,8 @@ User = Annotated[Principal, Depends(current_user)]
 Repo = Annotated[Repository, Depends(get_repo)]
 Pub = Annotated[Publisher, Depends(get_publisher)]
 Recognition = Annotated[RecognitionStore, Depends(get_recognition_store)]
+Attendance = Annotated[AttendanceStore, Depends(get_attendance_store)]
+Corrections = Annotated[CorrectionStore, Depends(get_correction_store)]
 
 
 def _session_for(repo: Repository, session_id: uuid.UUID, user: Principal, allow_admin: bool):
@@ -150,6 +177,87 @@ def recognized(session_id: uuid.UUID, user: User, repo: Repo, store: Recognition
     """IDs reconnus et meilleure confiance par étudiant, avant la comparaison P/A (T27, RecognizedSummary)."""
     _session_for(repo, session_id, user, allow_admin=True)
     return store.summary(str(session_id))
+
+
+def _ready_sheet(store: AttendanceStore, session_id: uuid.UUID) -> dict[str, Any]:
+    try:
+        return store.sheet(str(session_id))
+    except SessionNotReady as exc:
+        raise ProblemError(
+            409,
+            "Liste pas encore prête",
+            f"La reconnaissance de cette séance n'est pas terminée (statut {exc.status}).",
+            "not-ready",
+        ) from exc
+
+
+@app.get(PREFIX + "/sessions/{session_id}/attendance")
+def attendance_sheet(
+    session_id: uuid.UUID,
+    user: User,
+    repo: Repo,
+    store: Attendance,
+    status: Annotated[Literal["P", "A"] | None, Query()] = None,
+) -> dict[str, Any]:
+    """Liste P/A de la séance (T32, AttendanceSheet) ; 409 tant que la séance n'est pas READY."""
+    _session_for(repo, session_id, user, allow_admin=True)
+    sheet = _ready_sheet(store, session_id)
+    records = [r for r in sheet["records"] if status is None or r["status"] == status]
+    return {
+        "session_id": sheet["session_id"],
+        "counts": sheet["counts"],
+        "records": records,
+        "flagged": sheet["flagged"],
+    }
+
+
+@app.patch(PREFIX + "/sessions/{session_id}/attendance/{student_id}")
+def correct_attendance(
+    session_id: uuid.UUID,
+    student_id: uuid.UUID,
+    body: CorrectionBody,
+    user: User,
+    repo: Repo,
+    store: Corrections,
+) -> dict[str, Any]:
+    """Correction manuelle (T34) : enseignant de la séance seulement, raison obligatoire, audit_log."""
+    _session_for(repo, session_id, user, allow_admin=False)  # l'admin consulte mais ne corrige pas
+    try:
+        return store.correct(str(session_id), str(student_id), body, user.id)
+    except SessionNotReady as exc:
+        raise ProblemError(
+            409,
+            "Liste pas encore prête",
+            f"La reconnaissance de cette séance n'est pas terminée (statut {exc.status}).",
+            "not-ready",
+        ) from exc
+    except StudentNotOnList as exc:
+        raise ProblemError(
+            404,
+            "Étudiant introuvable",
+            "Cet étudiant n'est pas sur la liste officielle de la séance.",
+            "not-found",
+        ) from exc
+    except LookupError as exc:
+        raise ProblemError(404, "Séance introuvable", slug="not-found") from exc
+
+
+@app.get(PREFIX + "/sessions/{session_id}/export")
+def export_sheet(
+    session_id: uuid.UUID,
+    user: User,
+    repo: Repo,
+    store: Attendance,
+    format: Annotated[Literal["csv", "xlsx", "pdf"], Query()] = "csv",  # noqa: A002 (nom du contrat)
+) -> Response:
+    """Export CSV ou Excel (T32) : colonnes cne;nom;prenom;statut. PDF = bonus, pas encore disponible."""
+    _session_for(repo, session_id, user, allow_admin=True)
+    if format == "pdf":
+        raise ProblemError(400, "Format non disponible", "L'export PDF (bonus) n'est pas encore disponible.")
+    sheet = _ready_sheet(store, session_id)
+    body, media = (to_csv(sheet), CSV_TYPE) if format == "csv" else (to_xlsx(sheet), XLSX_TYPE)
+    disposition = f'attachment; filename="{filename(sheet, format)}"'
+    return Response(body, media_type=media, headers={"Content-Disposition": disposition})
 
 
 @app.post(PREFIX + "/sessions/{session_id}/photos", status_code=202)

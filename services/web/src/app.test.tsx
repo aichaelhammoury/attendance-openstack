@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { api } from './api/client';
-import { uploadPhoto } from './api/endpoints';
+import { correctAttendance, getAttendance, uploadPhoto } from './api/endpoints';
 import { expireAccessTokens, installMockApi, resetMockUploads } from './api/mock';
 import { tokens } from './api/tokens';
 import { AuthProvider } from './auth/AuthContext';
@@ -189,5 +189,122 @@ describe('upload de photo (T24)', () => {
     await loginAs('prof.demo');
     await screen.findByText('Séances');
     await expect(uploadPhoto(READY_SESSION, jpegFile(), 'a.jpg', crypto.randomUUID())).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+// --- T34 : liste de présence, correction, exports ----------------------------------------
+async function openResults(username = 'prof.demo') {
+  await loginAs(username);
+  fireEvent.click(await screen.findByRole('link', { name: 'Voir la liste' }));
+  await screen.findByText('Liste de présence');
+  await screen.findAllByRole('listitem');
+}
+
+const countOf = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
+const row = (name: string) => screen.getByRole('listitem', { name });
+
+describe('liste de présence (T34)', () => {
+  it('propose « Voir la liste » seulement pour les séances prêtes', async () => {
+    await loginAs('prof.demo');
+    await screen.findByText('Liste prête');
+    expect(await screen.findAllByRole('link', { name: 'Voir la liste' })).toHaveLength(1);
+  });
+
+  it('affiche P/A, le score de reconnaissance et les compteurs', async () => {
+    await openResults();
+    expect(countOf('Présents')).toBe('9');
+    expect(countOf('Absents')).toBe('3');
+    expect(countOf('Visages inconnus')).toBe('2');
+    expect(within(row('ALAMI Sara')).getByText('Présent')).toBeTruthy();
+    expect(within(row('ALAMI Sara')).getByText(/score 0,74/)).toBeTruthy();
+    expect(within(row('DAOUDI Omar')).getByText('Absent')).toBeTruthy();
+    expect(within(row('DAOUDI Omar')).getByText('Non reconnu sur les photos')).toBeTruthy();
+    // score 0,39 : au-dessus du seuil de présence (0,363) mais faible → à vérifier
+    expect(within(row('KABBAJ Hiba')).getByText(/à vérifier/)).toBeTruthy();
+    expect(screen.getByText('Reconnus mais absents de la liste officielle')).toBeTruthy();
+    expect(screen.getByText('MANSOURI Adam')).toBeTruthy();
+    expect(screen.getByText('Étudiant non inscrit à ce module')).toBeTruthy(); // flagged sans nom (T32)
+  });
+
+  it('trie par nom et filtre les absents ou les cas à vérifier', async () => {
+    await openResults();
+    const names = () => screen.getAllByRole('listitem').map((li) => li.getAttribute('aria-label')).filter(Boolean);
+    expect(names().slice(0, 3)).toEqual(['ALAMI Sara', 'BENNANI Yassine', 'CHERKAOUI Imane']);
+    fireEvent.click(screen.getByRole('button', { name: 'Absents (3)' }));
+    expect(names()).toEqual(['DAOUDI Omar', 'HAMDI Anas', 'LAHLOU Ilyas']);
+    fireEvent.click(screen.getByRole('button', { name: 'À vérifier (1)' }));
+    expect(names()).toEqual(['KABBAJ Hiba']);
+  });
+
+  it("l'enseignant corrige un absent en présent, avec la raison", async () => {
+    await openResults();
+    fireEvent.click(within(row('DAOUDI Omar')).getByRole('button', { name: 'Corriger' }));
+    fireEvent.click(within(row('DAOUDI Omar')).getByRole('button', { name: 'Marquer présent' }));
+    expect(within(row('DAOUDI Omar')).getByRole('alert').textContent).toContain('raison');
+    fireEvent.change(within(row('DAOUDI Omar')).getByLabelText('Raison de la correction'),
+      { target: { value: 'Visage caché sur la photo' } });
+    fireEvent.click(within(row('DAOUDI Omar')).getByRole('button', { name: 'Marquer présent' }));
+    expect((await screen.findByRole('status')).textContent).toContain('Omar DAOUDI : présent');
+    expect(within(row('DAOUDI Omar')).getByText('Présent')).toBeTruthy();
+    expect(within(row('DAOUDI Omar')).getByText('Corrigé : Visage caché sur la photo')).toBeTruthy();
+    expect(countOf('Présents')).toBe('10');
+    expect(countOf('Absents')).toBe('2');
+    // Côté serveur : source MANUAL et corrected_by = l'enseignant (audit)
+    const sheet = await getAttendance(READY_SESSION);
+    const omar = sheet.records.find((r) => r.last_name === 'DAOUDI');
+    expect(omar).toMatchObject({ status: 'P', source: 'MANUAL', corrected_by: 'kid-teacher-0001' });
+  });
+
+  it("l'admin consulte la liste sans pouvoir la corriger", async () => {
+    await openResults('admin.demo');
+    expect(screen.queryByRole('button', { name: 'Corriger' })).toBeNull();
+    expect(screen.getByText(/Consultation seule/)).toBeTruthy();
+    await expect(correctAttendance(READY_SESSION, (await getAttendance(READY_SESSION)).records[0].student_id,
+      { status: 'A', reason: 'test admin' })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('refuse une correction sans raison valable (400)', async () => {
+    await openResults();
+    const id = (await getAttendance(READY_SESSION)).records[0].student_id;
+    await expect(correctAttendance(READY_SESSION, id, { status: 'A', reason: 'x' })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("indique que la liste n'est pas prête tant que la reconnaissance tourne (409)", async () => {
+    await loginAs('prof.demo');
+    await screen.findByText('Séances');
+    cleanup();
+    renderApp(`/sessions/${OPEN_SESSION}`);
+    expect((await screen.findByRole('status')).textContent).toContain("n'est pas terminée");
+    expect(screen.getByRole('link', { name: 'Envoyer une photo' })).toBeTruthy();
+  });
+
+  it('exporte la liste en CSV (cne;nom;prenom;statut) sous le nom donné par le serveur', async () => {
+    const downloads: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    });
+    await openResults();
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter en CSV' }));
+    await waitFor(() => expect(downloads).toEqual(['CLOUD-S5_2026-12-01.csv']));
+    const calls = vi.mocked(URL.createObjectURL).mock.calls;
+    const blob = calls[calls.length - 1][0] as Blob;
+    // Selon la version de Node, le Blob vient de Node (blob.text()) ou de jsdom (FileReader seulement)
+    const text = typeof blob.text === 'function'
+      ? await blob.text()
+      : await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.readAsText(blob);
+      });
+    expect(blob.type).toContain('text/csv');
+    expect(text.split('\r\n')[0]).toBe('cne;nom;prenom;statut');
+    expect(text).toContain(';DAOUDI;Omar;A');
+    click.mockRestore();
+  });
+
+  it("affiche l'erreur si l'export Excel n'est pas disponible", async () => {
+    await openResults();
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter en Excel' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('vrai service');
   });
 });

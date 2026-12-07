@@ -47,6 +47,9 @@ spec:
             # Rôle face_recognition (migration V5, T30)
             - name: FLYWAY_PLACEHOLDERS_FACE_RECOGNITION_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-secrets, key: FACE_RECOGNITION_PASSWORD}}
+            # Rôle reference_janitor (migration V8, T31) : clé à ajouter à postgres-secrets AVANT la fusion
+            - name: FLYWAY_PLACEHOLDERS_REFERENCE_JANITOR_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secrets, key: REFERENCE_JANITOR_PASSWORD}}
             # Rôle embedding_sync (migration V9, T18) : clé à ajouter dans postgres.env avant le Job
             - name: FLYWAY_PLACEHOLDERS_EMBEDDING_SYNC_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-secrets, key: EMBEDDING_SYNC_PASSWORD}}

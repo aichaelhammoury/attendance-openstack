@@ -267,9 +267,49 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Farah a besoin, pour finir T28, de l'adresse du broker et d'un moyen de publier dans photo.stored et de lire faces.recognized pendant le test. »
 - Utilisation : scripts/kafka/t28_session.py (publish / wait / run, validation T09, groupe jetable), section 5 de docs/t14-kafka.md ; testé sur le Kafka local avec un faux service de reconnaissance.
 
+## Sprint 07 — T32 · Comparaison P/A et export (B)
+- Date : 2026-12-07
+- Outil : Claude Code
+- Prompt : « Fais ma tâche T32 de B (comparaison P/A, attendance.generated, export CSV/Excel) ; vérifie tout avant la PR. » (guide des sprints ouvert)
+- Utilisation : comparaison déclenchée par la dernière photo traitée, dans la transaction de T27 (P / A / signalés, corrections manuelles jamais écrasées, séance FAILED si toutes les photos échouent), attendance.generated publié avant le COMMIT avec un event_id fixe par séance, GET /sessions/{id}/attendance et export CSV/Excel (openpyxl, protection contre l'injection CSV), 19 tests ajoutés (69 au total), test de bout en bout avec un vrai Kafka et lecture par notification-service ; docs/t32-comparaison-export.md. Placée ici pour éviter un conflit avec les entrées ajoutées en fin de fichier.
+
 ## T26 — Ingress, API gateway et TLS (Sprint 06, A)
 
 Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'ingress comme point d'entrée
 unique (/api/auth, /api/students, /api/upload…), certificat TLS sur l'ingress (autorité de certification
 auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; bonus cert-manager. »
 - Utilisation : Ingress Traefik (k8s/apps/base/ingress), CA et certificat créés avec openssl (clés privées hors Git, Secret attendance-tls créé à la main), redirection HTTP → HTTPS (301/308), tests curl gardés comme preuve ; docs/t26-ingress-tls.md. Bonus cert-manager non fait.
+
+## Sprint 06 — T30 · Test du retour arrière (E)
+- Date : 2026-12-06
+- Outil : Claude Code
+- Prompt : « fais le test de rollback »
+- Utilisation : version cassée (tag inexistant) puis `git revert` sur l'overlay gitops, commits `[skip ci]` ; temps mesurés avec kubectl et notés dans docs/t30-recognition-cd.md §4.
+## Sprint 06 — T28 · Service de reconnaissance (C)
+- Date : 2026-12-06
+- Outil : Claude (Claude Code)
+- Prompt : « Je suis en sprint 6 et je suis la personne C : vérifie mes sprints précédents puis termine le sprint 6 avec moi (YuNet et SFace déjà choisis). » (guide des sprints collé)
+- Utilisation : alignement du worker T28 sur la ConfigMap et le Secret de T30 (KAFKA_BOOTSTRAP, DATABASE_URL, variables OS_*), seuils ajoutés à la ConfigMap, filtre des consentements actifs dans la recherche pgvector, Secret d'exemple sur le rôle face_recognition (V5), corrections ruff, 5 tests ajoutés (12 au total), docs/t28-recognition.md. Compatibilité vérifiée avec l'outil de D (scripts/kafka/t28_session.py) : messages conformes au schéma T09 dans les deux sens. Test sur le cluster à faire par C.
+
+## Sprint 06 — Suivi de la revue (E, Scrum Master)
+- Date : 2026-12-06
+- Outil : Claude Code
+- Prompt : « En attendant Wassima pour les autres, est-ce que tu peux envoyer des pull requests ? » (énoncé du Sprint 06 collé plus tôt).
+- Utilisation : docs/sprint06-suivi.md (état des tâches A à E, dépendances entre PR, checklist de la revue avec la preuve attendue pour chaque point).
+
+## T31 – Politiques Swift : rétention, ACL par rôle, chiffrement au repos (Sprint 07, A)
+- Date : 2026-12-06
+- Outil : Claude
+- Prompt : « On commence T31 : prouver la rétention (objet de test avec X-Delete-After court qui disparaît, suppression des photos de référence quand un étudiant est retiré), les ACL par rôle (les enseignants ne lisent jamais Swift directement, seuls les comptes de service), et le chiffrement au repos (fichier .data sous /opt/stack/data/swift illisible) ; garder commandes et captures pour le rapport. Fichier de prompts, branche, puis étape par étape. »
+- Utilisation : infra/swift/t31-retention.sh (X-Delete-After 120 s → 404 → .data supprimé par l'expirer), nettoyage des portraits orphelins (services/storage-worker/app/purge_references.py, 11 tests, CronJob reference-janitor, rôle V8 reference_janitor), ACL Swift par compte dans Terraform + infra/swift/t31-acl.sh (32/32), infra/swift/t31-encryption.sh (fichier .data illisible, relecture identique), docs/t31-swift-policies.md.
+
+## Sprint 07 — T35 · Tests d'intégration et démo complète (E)
+- Date : 2026-12-07
+- Outil : Claude Code
+- Prompt : « Commencer le sprint 7 » (énoncé du Sprint 07 collé), « moi toujours c'est la personne E ».
+- Utilisation : tests/e2e/t35_flux_complet.py (test de bout en bout par les API publiques et l'Ingress HTTPS : connexion, séance, upload, attente, liste P/A comparée à l'attendu, exports CSV et Excel), tests sans cluster (comparaison et scénario contre une fausse API) dans le job CI e2e-outils, docs/t35-integration.md (prérequis par personne, lancement par port-forward, déroulé de la démo, liste de prises de la vidéo). Vérifié sur le cluster jusqu'à la connexion (T32 pas encore livrée).
+## Sprint 07 — T34 · Page de résultats (D)
+- Date : 2026-12-07
+- Outil : Claude
+- Prompt : « Commence ma T34 du Sprint 07 : page de résultats avec la liste P/A et la confiance, correction manuelle par l'enseignant (corrected_by, audit_log) et boutons d'export, d'après le contrat T04, en mode mock en attendant la T32. »
+- Utilisation : services/web (ResultsPage, appels T04 getSession/getAttendance/correctAttendance/downloadExport, téléchargement authentifié, API simulée P/A + PATCH + export CSV, 9 tests, 25 au total) ; attendance-service : PATCH de correction (app/corrections.py, audit_log, 16 tests) ; docs/t34-resultats.md.

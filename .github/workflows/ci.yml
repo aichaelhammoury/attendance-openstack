@@ -252,6 +252,29 @@ jobs:
   # T30 (Sprint 06) — Déploiement continu. Le cluster DevStack n'est pas joignable depuis GitHub :
   # ce job ne déploie pas, il écrit dans Git les tags des images qui viennent d'être publiées.
   # Argo CD (dans le cluster) voit le commit et déploie. Retour arrière : git revert de ce commit.
+  # T35 (Sprint 07) : logique du test d'intégration (comparaison P/A, exports), sans cluster.
+  # Le test réel tourne contre DevStack : python tests/e2e/t35_flux_complet.py (docs/t35-integration.md).
+  e2e-outils:
+    name: Test d'intégration T35 (logique)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: pip install pytest==8.3.4 ruff==0.8.4
+      - name: Lint (ruff)
+        run: |
+          ruff check --config ../../services/ruff.toml .
+          ruff format --config ../../services/ruff.toml --check .
+      - name: Tests
+        run: pytest -q
+
   deploy-tags:
     name: "Déploiement : tags d'image"
     needs: [ci-ok]
@@ -292,13 +315,14 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [python, web, sprint04-demo, k8s-manifests]
+    needs: [python, web, sprint04-demo, k8s-manifests, e2e-outils]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les jobs sont verts ?
         run: |
-          echo "python=${{ needs.python.result }} web=${{ needs.web.result }} demo=${{ needs.sprint04-demo.result }} k8s=${{ needs.k8s-manifests.result }}"
+          echo "python=${{ needs.python.result }} web=${{ needs.web.result }} demo=${{ needs.sprint04-demo.result }} k8s=${{ needs.k8s-manifests.result }} e2e=${{ needs.e2e-outils.result }}"
           test "${{ needs.python.result }}" = success &&
           test "${{ needs.web.result }}" = success &&
           test "${{ needs.sprint04-demo.result }}" = success &&
-          test "${{ needs.k8s-manifests.result }}" = success
+          test "${{ needs.k8s-manifests.result }}" = success &&
+          test "${{ needs.e2e-outils.result }}" = success

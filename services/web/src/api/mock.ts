@@ -3,7 +3,7 @@
 // Le reste de l'application (client.ts, refresh, pages) fonctionne exactement comme avec
 // les vrais services : seul le réseau est simulé.
 
-import type { ClassPhoto, Module, Session, TokenPair, User } from './types';
+import type { AttendanceRecord, AttendanceSheet, ClassPhoto, Counts, Module, Session, TokenPair, User } from './types';
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api';
 const ACCESS_TTL_S = 900;
@@ -82,9 +82,58 @@ function findSession(id: string): Session | undefined {
   return MODULES.flatMap(sessionsOf).find((s) => s.id === id);
 }
 
-/** Pour les tests : vide les photos envoyées. */
+/** Pour les tests : vide les photos envoyées et les corrections de listes. */
 export function resetMockUploads(): void {
   uploads.clear();
+  sheets.clear();
+}
+
+// Listes P/A (T32, T34) : générées pour les séances READY, gardées en mémoire pour que les
+// corrections restent visibles. Noms fictifs. Scores = cosinus SFace (seuil 0,363, T08).
+const FAKE_STUDENTS: [string, string][] = [
+  ['Sara', 'ALAMI'], ['Yassine', 'BENNANI'], ['Imane', 'CHERKAOUI'], ['Omar', 'DAOUDI'],
+  ['Salma', 'EL FASSI'], ['Mehdi', 'FILALI'], ['Nour', 'GHAZI'], ['Anas', 'HAMDI'],
+  ['Kenza', 'IDRISSI'], ['Reda', 'JABRI'], ['Hiba', 'KABBAJ'], ['Ilyas', 'LAHLOU'],
+];
+const ABSENT = new Set([3, 7, 11]);
+const sheets = new Map<string, AttendanceSheet>();
+
+function countsOf(records: AttendanceRecord[], flagged: number, unknown: number): Counts {
+  const present = records.filter((r) => r.status === 'P').length;
+  return { on_official_list: records.length, present, absent: records.length - present, flagged, unknown_faces: unknown };
+}
+
+function sheetFor(session: Session): AttendanceSheet {
+  const existing = sheets.get(session.id);
+  if (existing) return existing;
+  const records: AttendanceRecord[] = FAKE_STUDENTS.map(([first, last], i) => ({
+    student_id: `${session.id.slice(0, 24)}${String(i + 1).padStart(12, '0')}`,
+    cne: `D1${String(34000000 + i * 1371).padStart(8, '0')}`,
+    first_name: first,
+    last_name: last,
+    status: ABSENT.has(i) ? 'A' : 'P',
+    source: 'FACE',
+    // L'étudiant 10 est reconnu de justesse (score faible : à vérifier par l'enseignant)
+    confidence: ABSENT.has(i) ? null : i === 10 ? 0.39 : Number((0.74 - i * 0.02).toFixed(3)),
+    corrected_by: null,
+    correction_reason: null,
+    updated_at: `${session.date}T10:45:00Z`,
+  }));
+  const flagged = [
+    { student_id: `${session.id.slice(0, 24)}000000000099`, cne: 'D134999999', first_name: 'Adam', last_name: 'MANSOURI', confidence: 0.58 },
+    // Reconnu mais pas inscrit au module : T32 n'envoie que l'UUID et le score
+    { student_id: `${session.id.slice(0, 24)}000000000098`, confidence: 0.47 },
+  ];
+  const sheet = { session_id: session.id, counts: countsOf(records, flagged.length, 2), records, flagged };
+  sheets.set(session.id, sheet);
+  return sheet;
+}
+
+function file(status: number, content: string, type: string, filename: string): Response {
+  return new Response(content, {
+    status,
+    headers: { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${filename}"` },
+  });
 }
 
 const accessTokens = new Map<string, { user: User; exp: number }>();
@@ -186,6 +235,57 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
       return problem(403, 'Accès refusé', 'Ce module n\'est pas le vôtre.', url.pathname);
     }
     return json(200, sessionsOf(module));
+  }
+  const sessionPath = path.match(/^\/attendance\/sessions\/([^/]+)(\/attendance(?:\/([^/]+))?|\/export)?$/);
+  if (sessionPath && !path.endsWith('/photos')) {
+    const session = findSession(decodeURIComponent(sessionPath[1]));
+    if (!session) return problem(404, 'Séance introuvable', 'Aucune séance avec cet identifiant.', url.pathname);
+    const owner = user.roles.includes('teacher') && session.teacher_id === user.id;
+    if (!owner && !user.roles.includes('admin')) return problem(403, 'Accès refusé', "Cette séance n'est pas la vôtre.", url.pathname);
+    const part = sessionPath[2];
+    if (method === 'GET' && !part) {
+      return json(200, session.status === 'READY' ? { ...session, counts: sheetFor(session).counts } : session);
+    }
+    if (part && session.status !== 'READY') {
+      return problem(409, 'Liste pas encore prête', "La reconnaissance de cette séance n'est pas terminée.", url.pathname);
+    }
+    if (method === 'GET' && part === '/attendance') {
+      const sheet = sheetFor(session);
+      const status = url.searchParams.get('status');
+      return json(200, status ? { ...sheet, records: sheet.records.filter((r) => r.status === status) } : sheet);
+    }
+    const studentId = sessionPath[3] && decodeURIComponent(sessionPath[3]);
+    if (method === 'PATCH' && studentId) {
+      // Correction manuelle : réservée à l'enseignant de la séance (l'admin consulte seulement)
+      if (!owner) return problem(403, 'Accès refusé', "Seul l'enseignant de la séance corrige la liste.", url.pathname);
+      const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+      if (!['P', 'A'].includes(body?.status) || reason.length < 3 || reason.length > 200) {
+        return problem(400, 'Requête invalide', 'Statut P ou A et raison de 3 à 200 caractères obligatoires.', url.pathname);
+      }
+      const sheet = sheetFor(session);
+      const index = sheet.records.findIndex((r) => r.student_id === studentId);
+      if (index < 0) return problem(404, 'Étudiant introuvable', "Cet étudiant n'est pas sur la liste officielle.", url.pathname);
+      const record: AttendanceRecord = {
+        ...sheet.records[index], status: body.status, source: 'MANUAL', corrected_by: user.id,
+        correction_reason: reason, updated_at: new Date().toISOString(),
+      };
+      sheet.records[index] = record;
+      sheet.counts = countsOf(sheet.records, sheet.flagged.length, sheet.counts.unknown_faces ?? 0);
+      return json(200, record);
+    }
+    if (method === 'GET' && part === '/export') {
+      const format = url.searchParams.get('format') ?? 'csv';
+      const name = `${session.module_code ?? 'seance'}_${session.date}`;
+      if (format === 'csv') {
+        const lines = sheetFor(session).records.map((r) => `${r.cne};${r.last_name};${r.first_name};${r.status}`);
+        return file(200, ['cne;nom;prenom;statut', ...lines].join('\r\n') + '\r\n', 'text/csv; charset=utf-8', `${name}.csv`);
+      }
+      if (format === 'xlsx' || format === 'pdf') {
+        // Un vrai fichier Excel ou PDF demande le vrai service (T32) : l'API simulée ne le fabrique pas
+        return problem(501, 'Non disponible en démo', `L'export ${format === 'xlsx' ? 'Excel' : 'PDF'} est produit par le vrai service de présences (T32).`, url.pathname);
+      }
+      return problem(400, 'Format inconnu', 'Formats acceptés : csv, xlsx, pdf.', url.pathname);
+    }
   }
   const photosPath = path.match(/^\/attendance\/sessions\/([^/]+)\/photos$/);
   if (photosPath) {

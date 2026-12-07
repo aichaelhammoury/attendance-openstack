@@ -1,8 +1,12 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
+# YuNet + SFace : version validée par le benchmark T08 et les mesures T18/T23
+opencv-python-headless==4.12.0.88
+numpy==2.2.6
 psycopg[binary]==3.2.3
 confluent-kafka==2.6.1
+# T28 (worker photo.stored) : lecture Swift via openstacksdk
+openstacksdk>=4,<5
+# reference_worker (intégration Sprint 05) : lecture Swift via swiftclient
 python-swiftclient==4.6.0
 python-keystoneclient==5.5.0
-opencv-python-headless==4.10.0.84
-numpy==2.1.3

@@ -118,6 +118,7 @@ d'environnement (`.env` en local, Secret Kubernetes sur le cluster).
 | --- | --- | --- | --- |
 | `V3__role_storage_worker.sql` | `storage_worker` (T21) | `SELECT` sessions, session_roster ; `SELECT, INSERT, UPDATE` class_photos ; `SELECT, INSERT` processed_events (schéma `attendance`) | `FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD` (dans `docker-compose.dev.yml` : `STORAGE_WORKER_DB_PASSWORD` du `.env`) |
 | `V5__role_face_recognition.sql` | `face_recognition` (T28/T30) | `SELECT` embeddings, consents ; `SELECT, INSERT, UPDATE` recognition_jobs ; `SELECT, INSERT` processed_events (schéma `faces`) | `FLYWAY_PLACEHOLDERS_FACE_RECOGNITION_PASSWORD` (dans `docker-compose.dev.yml` : `FACE_RECOGNITION_DB_PASSWORD` du `.env`) |
+| `V8__role_reference_janitor.sql` | `reference_janitor` (T31, CronJob `reference-janitor`) | `SELECT (swift_container, swift_object)` sur reference_photos seulement (droit par colonne) | `FLYWAY_PLACEHOLDERS_REFERENCE_JANITOR_PASSWORD` (dans `docker-compose.dev.yml` : `REFERENCE_JANITOR_DB_PASSWORD` du `.env` ; sur le cluster : `REFERENCE_JANITOR_PASSWORD` de `postgres.env`) |
 | `V9__role_embedding_sync.sql` | `embedding_sync` (T18, `scripts/sync_reference_embeddings.py`) | `SELECT` reference_photos, consents ; `SELECT, INSERT, DELETE` embeddings (schéma `faces`) | `FLYWAY_PLACEHOLDERS_EMBEDDING_SYNC_PASSWORD` (dans `docker-compose.dev.yml` : `EMBEDDING_SYNC_DB_PASSWORD` du `.env` ; sur le cluster : `EMBEDDING_SYNC_PASSWORD` de `postgres.env`) |
 
-V8 est réservée au rôle `reference_janitor` (T31, A). Les rôles des autres services seront ajoutés de la même façon (T43).
+Les rôles des autres services seront ajoutés de la même façon (T43).

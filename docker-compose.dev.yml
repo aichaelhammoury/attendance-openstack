@@ -49,6 +49,8 @@ services:
       FLYWAY_PLACEHOLDERS_STORAGE_WORKER_PASSWORD: ${STORAGE_WORKER_DB_PASSWORD:-storage-worker-dev}
       # Rôle face_recognition (V5, T30), même principe
       FLYWAY_PLACEHOLDERS_FACE_RECOGNITION_PASSWORD: ${FACE_RECOGNITION_DB_PASSWORD:-face-recognition-dev}
+      # Rôle reference_janitor (V8, T31), même principe
+      FLYWAY_PLACEHOLDERS_REFERENCE_JANITOR_PASSWORD: ${REFERENCE_JANITOR_DB_PASSWORD:-reference-janitor-dev}
       # Rôle embedding_sync (V9, T18), même principe
       FLYWAY_PLACEHOLDERS_EMBEDDING_SYNC_PASSWORD: ${EMBEDDING_SYNC_DB_PASSWORD:-embedding-sync-dev}
     volumes:

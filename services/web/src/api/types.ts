@@ -44,8 +44,64 @@ export interface Session {
   status: SessionStatus;
   official_list_version: number;
   photo_count: number;
+  counts?: Counts;
   created_at: string;
 }
+
+/** attendance-service : Counts */
+export interface Counts {
+  on_official_list?: number;
+  present?: number;
+  absent?: number;
+  /** Reconnus mais absents de la liste officielle */
+  flagged?: number;
+  /** Visages détectés sans correspondance au-dessus du seuil */
+  unknown_faces?: number;
+}
+
+export type AttendanceStatus = 'P' | 'A';
+
+/** attendance-service : AttendanceRecord (une ligne par étudiant de la liste officielle) */
+export interface AttendanceRecord {
+  student_id: string;
+  cne: string;
+  first_name: string;
+  last_name: string;
+  status: AttendanceStatus;
+  source: 'FACE' | 'MANUAL';
+  /** Score de similarité SFace (cosinus, -1 à 1) ; null si l'étudiant n'a pas été reconnu */
+  confidence?: number | null;
+  /** ID Keystone de l'enseignant qui a corrigé */
+  corrected_by?: string | null;
+  correction_reason?: string | null;
+  updated_at?: string;
+}
+
+/** Reconnu parmi les inscrits du module mais absent de la liste officielle */
+export interface FlaggedStudent {
+  student_id?: string;
+  cne?: string;
+  first_name?: string;
+  last_name?: string;
+  confidence?: number;
+}
+
+/** attendance-service : AttendanceSheet (GET /sessions/{id}/attendance) */
+export interface AttendanceSheet {
+  session_id: string;
+  counts: Counts;
+  records: AttendanceRecord[];
+  flagged: FlaggedStudent[];
+}
+
+/** attendance-service : AttendanceCorrection (corps du PATCH) */
+export interface AttendanceCorrection {
+  status: AttendanceStatus;
+  /** 3 à 200 caractères */
+  reason: string;
+}
+
+export type ExportFormat = 'csv' | 'xlsx' | 'pdf';
 
 export type PhotoStatus = 'UPLOADED' | 'STORED' | 'RECOGNIZED' | 'FAILED';
 

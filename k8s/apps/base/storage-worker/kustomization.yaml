@@ -4,3 +4,4 @@ resources:
   - configmap.yaml
   - deployment.yaml
   - service.yaml
+  - reference-janitor-cronjob.yaml   # T31 : nettoyage des photos de référence orphelines
