@@ -22,6 +22,7 @@ le dépôt (sans secret : codes HTTP, noms d'objets, identifiant de projet) pour
 | Rétention (X-Delete-After, 404, suppression du `.data`) | [`docs/captures/sprint07/t31-retention.txt`](captures/sprint07/t31-retention.txt) |
 | ACL par compte (32/32) | [`docs/captures/sprint07/t31-acl.txt`](captures/sprint07/t31-acl.txt) |
 | Chiffrement au repos | [`docs/captures/sprint07/t31-chiffrement.txt`](captures/sprint07/t31-chiffrement.txt) |
+| Nettoyage des portraits orphelins (simulation, réel, vérification) | [`docs/captures/sprint07/t31-nettoyage.txt`](captures/sprint07/t31-nettoyage.txt) |
 
 ## 1. Rétention
 
@@ -109,6 +110,14 @@ Les 15 portraits venaient du jeu de données de C : 5 personnes jamais importée
 les séances). Livré en mode réel, le nettoyage les aurait supprimés dès le premier passage : la livraison en
 simulation (remarque de D) a permis de faire confirmer par C, propriétaire du jeu de données, qu'ils ne
 servent plus avant toute suppression (PR #62).
+
+Passage en mode réel (#62 fusionnée, 7 déc. 2026 à 19:08, Job `t31-reel`) :
+
+| Objets | Référencés | Orphelins | Supprimés | Passage suivant |
+|---|---|---|---|---|
+| 89 | 74 | 15 | **15** (`V01` à `V05`) | 74 objets, **0 orphelin** |
+
+Journaux complets : [`docs/captures/sprint07/t31-nettoyage.txt`](captures/sprint07/t31-nettoyage.txt).
 
 ## 2. ACL par compte
 
