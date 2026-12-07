@@ -158,3 +158,8 @@ button.small { min-height: 36px; padding: .3rem .75rem; font-size: .9rem; }
   .session { flex-direction: row; justify-content: space-between; align-items: center; }
   .counts { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* T34 : fin de séance sur la page d'upload */
+.session-state { margin: 0.5rem 0 1rem; }
+.close-session { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.close-session p { margin: 0.4rem 0 0; }

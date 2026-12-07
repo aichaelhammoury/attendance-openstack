@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { api } from './api/client';
-import { correctAttendance, getAttendance, uploadPhoto } from './api/endpoints';
+import { closeSession, correctAttendance, getAttendance, uploadPhoto } from './api/endpoints';
 import { expireAccessTokens, installMockApi, resetMockUploads } from './api/mock';
 import { tokens } from './api/tokens';
 import { AuthProvider } from './auth/AuthContext';
@@ -129,11 +129,12 @@ function choose(file: File) {
 }
 
 describe('upload de photo (T24)', () => {
-  it("propose l'envoi seulement pour les séances ouvertes ou en traitement", async () => {
+  it("propose l'envoi seulement pour les séances ouvertes, et le suivi pour celles en traitement", async () => {
     await loginAs('prof.demo');
     await screen.findByText('Liste prête');
-    // 3 séances : READY (pas de lien), PROCESSING et OPEN (un lien chacune)
-    expect(await screen.findAllByRole('link', { name: 'Envoyer une photo' })).toHaveLength(2);
+    // 3 séances : READY (« Voir la liste »), PROCESSING (terminée, « Suivre le traitement ») et OPEN
+    expect(await screen.findAllByRole('link', { name: 'Envoyer une photo' })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'Suivre le traitement' })).toHaveLength(1);
   });
 
   it("l'admin ne voit pas le bouton d'envoi", async () => {
@@ -189,6 +190,57 @@ describe('upload de photo (T24)', () => {
     await loginAs('prof.demo');
     await screen.findByText('Séances');
     await expect(uploadPhoto(READY_SESSION, jpegFile(), 'a.jpg', crypto.randomUUID())).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('terminer la séance (POST /close, T32)', () => {
+  it("le bouton attend au moins une photo, puis la séance passe en traitement puis « liste prête »", async () => {
+    await openUploadPage();
+    expect(screen.getByText('Ouverte')).toBeTruthy();
+    const close = screen.getByRole('button', { name: 'Terminer la séance' }) as HTMLButtonElement;
+    expect(close.disabled).toBe(true); // aucune photo encore
+    choose(jpegFile());
+    fireEvent.click(await screen.findByRole('button', { name: 'Envoyer la photo' }));
+    await screen.findByText('Photo 1');
+    await waitFor(() => expect(close.disabled).toBe(false));
+
+    fireEvent.click(close);
+    expect(await screen.findByText(/reconnaissance en cours, la liste sera prête/)).toBeTruthy();
+    expect(screen.getByText('En traitement')).toBeTruthy();
+    expect(screen.queryByText('Prendre une photo')).toBeNull(); // plus aucun envoi possible
+
+    // La reconnaissance (simulée) finit : la page, qui redemande l'état toutes les 3 s, affiche READY
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now + 10_000);
+    try {
+      expect(await screen.findByText('Liste prête', {}, { timeout: 5000 })).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Voir la liste' }).getAttribute('href')).toBe(`/sessions/${OPEN_SESSION}`);
+    } finally {
+      clock.mockRestore();
+    }
+  }, 10_000);
+
+  it('refuse de terminer une séance sans photo (409)', async () => {
+    await loginAs('prof.demo');
+    await screen.findByText('Séances');
+    await expect(closeSession(OPEN_SESSION)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("un double clic ne change rien, et plus aucune photo n'est acceptée ensuite (409)", async () => {
+    await loginAs('prof.demo');
+    await screen.findByText('Séances');
+    await uploadPhoto(OPEN_SESSION, jpegFile(), 'a.jpg', crypto.randomUUID());
+    const first = await closeSession(OPEN_SESSION);
+    const second = await closeSession(OPEN_SESSION);
+    expect(first.status).toBe('PROCESSING');
+    expect(second.status).toBe('PROCESSING');
+    await expect(uploadPhoto(OPEN_SESSION, jpegFile(), 'b.jpg', crypto.randomUUID())).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("seul l'enseignant de la séance peut la terminer (403 pour l'admin)", async () => {
+    await loginAs('admin.demo');
+    await screen.findByText('Séances');
+    await expect(closeSession(OPEN_SESSION)).rejects.toMatchObject({ status: 403 });
   });
 });
 

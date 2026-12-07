@@ -2,7 +2,8 @@
 import { api, apiFile } from './client';
 import { tokens } from './tokens';
 import type {
-  AttendanceCorrection, AttendanceRecord, AttendanceSheet, ClassPhoto, ExportFormat, Module, Session, TokenPair, User,
+  AttendanceCorrection, AttendanceRecord, AttendanceSheet, ClassPhoto, ExportFormat, Module, Session, SessionCloseResult,
+  TokenPair, User,
 } from './types';
 
 export async function login(username: string, password: string): Promise<User> {
@@ -43,6 +44,13 @@ export function uploadPhoto(sessionId: string, file: Blob, fileName: string, ide
 /** attendance-service : GET /sessions/{id}/photos */
 export const listPhotos = (sessionId: string) =>
   api<ClassPhoto[]>(`/attendance/sessions/${encodeURIComponent(sessionId)}/photos`);
+
+/**
+ * attendance-service : POST /sessions/{id}/close (T32) : l'enseignant a fini d'envoyer ses photos.
+ * OPEN → PROCESSING, puis READY quand la dernière photo est traitée. Un second appel renvoie le statut actuel.
+ */
+export const closeSession = (sessionId: string) =>
+  api<SessionCloseResult>(`/attendance/sessions/${encodeURIComponent(sessionId)}/close`, { method: 'POST' });
 
 /** attendance-service : GET /sessions/{id} (détail et état du traitement) */
 export const getSession = (sessionId: string) =>
