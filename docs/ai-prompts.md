@@ -290,3 +290,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude Code
 - Prompt : « En attendant Wassima pour les autres, est-ce que tu peux envoyer des pull requests ? » (énoncé du Sprint 06 collé plus tôt).
 - Utilisation : docs/sprint06-suivi.md (état des tâches A à E, dépendances entre PR, checklist de la revue avec la preuve attendue pour chaque point).
+
+## T31 – Politiques Swift : rétention, ACL par rôle, chiffrement au repos (Sprint 07, A)
+- Date : 2026-12-06
+- Outil : Claude
+- Prompt : « On commence T31 : prouver la rétention (objet de test avec X-Delete-After court qui disparaît, suppression des photos de référence quand un étudiant est retiré), les ACL par rôle (les enseignants ne lisent jamais Swift directement, seuls les comptes de service), et le chiffrement au repos (fichier .data sous /opt/stack/data/swift illisible) ; garder commandes et captures pour le rapport. Fichier de prompts, branche, puis étape par étape. »
+- Utilisation : infra/swift/t31-retention.sh (X-Delete-After 120 s → 404 → .data supprimé par l'expirer), nettoyage des portraits orphelins (services/storage-worker/app/purge_references.py, 11 tests, CronJob reference-janitor, rôle V8 reference_janitor), ACL Swift par compte dans Terraform + infra/swift/t31-acl.sh (32/32), infra/swift/t31-encryption.sh (fichier .data illisible, relecture identique), docs/t31-swift-policies.md.
