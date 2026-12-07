@@ -284,3 +284,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompt : « Je suis en sprint 6 et je suis la personne C : vérifie mes sprints précédents puis termine le sprint 6 avec moi (YuNet et SFace déjà choisis). » (guide des sprints collé)
 - Utilisation : alignement du worker T28 sur la ConfigMap et le Secret de T30 (KAFKA_BOOTSTRAP, DATABASE_URL, variables OS_*), seuils ajoutés à la ConfigMap, filtre des consentements actifs dans la recherche pgvector, Secret d'exemple sur le rôle face_recognition (V5), corrections ruff, 5 tests ajoutés (12 au total), docs/t28-recognition.md. Compatibilité vérifiée avec l'outil de D (scripts/kafka/t28_session.py) : messages conformes au schéma T09 dans les deux sens. Test sur le cluster à faire par C.
+
+## Sprint 06 — Suivi de la revue (E, Scrum Master)
+- Date : 2026-12-06
+- Outil : Claude Code
+- Prompt : « En attendant Wassima pour les autres, est-ce que tu peux envoyer des pull requests ? » (énoncé du Sprint 06 collé plus tôt).
+- Utilisation : docs/sprint06-suivi.md (état des tâches A à E, dépendances entre PR, checklist de la revue avec la preuve attendue pour chaque point).
