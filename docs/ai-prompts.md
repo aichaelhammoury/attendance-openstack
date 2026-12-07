@@ -267,6 +267,12 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Farah a besoin, pour finir T28, de l'adresse du broker et d'un moyen de publier dans photo.stored et de lire faces.recognized pendant le test. »
 - Utilisation : scripts/kafka/t28_session.py (publish / wait / run, validation T09, groupe jetable), section 5 de docs/t14-kafka.md ; testé sur le Kafka local avec un faux service de reconnaissance.
 
+## Sprint 07 — T32 · Comparaison P/A et export (B)
+- Date : 2026-12-07
+- Outil : Claude Code
+- Prompt : « Fais ma tâche T32 de B (comparaison P/A, attendance.generated, export CSV/Excel) ; vérifie tout avant la PR. » (guide des sprints ouvert)
+- Utilisation : comparaison déclenchée par la dernière photo traitée, dans la transaction de T27 (P / A / signalés, corrections manuelles jamais écrasées, séance FAILED si toutes les photos échouent), attendance.generated publié avant le COMMIT avec un event_id fixe par séance, GET /sessions/{id}/attendance et export CSV/Excel (openpyxl, protection contre l'injection CSV), 19 tests ajoutés (69 au total), test de bout en bout avec un vrai Kafka et lecture par notification-service ; docs/t32-comparaison-export.md. Placée ici pour éviter un conflit avec les entrées ajoutées en fin de fichier.
+
 ## T26 — Ingress, API gateway et TLS (Sprint 06, A)
 
 Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'ingress comme point d'entrée
