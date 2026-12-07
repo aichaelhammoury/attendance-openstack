@@ -1,7 +1,9 @@
 // Un appel par endpoint T04 utilisé par l'interface.
-import { api } from './client';
+import { api, apiFile } from './client';
 import { tokens } from './tokens';
-import type { ClassPhoto, Module, Session, TokenPair, User } from './types';
+import type {
+  AttendanceCorrection, AttendanceRecord, AttendanceSheet, ClassPhoto, ExportFormat, Module, Session, TokenPair, User,
+} from './types';
 
 export async function login(username: string, password: string): Promise<User> {
   const pair = await api<TokenPair>('/auth/login', { method: 'POST', body: { username, password }, auth: false });
@@ -41,3 +43,28 @@ export function uploadPhoto(sessionId: string, file: Blob, fileName: string, ide
 /** attendance-service : GET /sessions/{id}/photos */
 export const listPhotos = (sessionId: string) =>
   api<ClassPhoto[]>(`/attendance/sessions/${encodeURIComponent(sessionId)}/photos`);
+
+/** attendance-service : GET /sessions/{id} (détail et état du traitement) */
+export const getSession = (sessionId: string) =>
+  api<Session>(`/attendance/sessions/${encodeURIComponent(sessionId)}`);
+
+/** attendance-service : GET /sessions/{id}/attendance (T32, T34) ; 409 tant que la séance n'est pas READY */
+export const getAttendance = (sessionId: string) =>
+  api<AttendanceSheet>(`/attendance/sessions/${encodeURIComponent(sessionId)}/attendance`);
+
+/** attendance-service : PATCH /sessions/{id}/attendance/{student_id} (correction manuelle, T34) */
+export const correctAttendance = (sessionId: string, studentId: string, correction: AttendanceCorrection) =>
+  api<AttendanceRecord>(
+    `/attendance/sessions/${encodeURIComponent(sessionId)}/attendance/${encodeURIComponent(studentId)}`,
+    { method: 'PATCH', body: correction },
+  );
+
+export const EXPORT_TYPES: Record<ExportFormat, string> = {
+  csv: 'text/csv',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pdf: 'application/pdf',
+};
+
+/** attendance-service : GET /sessions/{id}/export?format= (T32) */
+export const downloadExport = (sessionId: string, format: ExportFormat) =>
+  apiFile(`/attendance/sessions/${encodeURIComponent(sessionId)}/export?format=${format}`, EXPORT_TYPES[format]);

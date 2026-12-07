@@ -308,3 +308,8 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude Code
 - Prompt : « Commencer le sprint 7 » (énoncé du Sprint 07 collé), « moi toujours c'est la personne E ».
 - Utilisation : tests/e2e/t35_flux_complet.py (test de bout en bout par les API publiques et l'Ingress HTTPS : connexion, séance, upload, attente, liste P/A comparée à l'attendu, exports CSV et Excel), tests sans cluster (comparaison et scénario contre une fausse API) dans le job CI e2e-outils, docs/t35-integration.md (prérequis par personne, lancement par port-forward, déroulé de la démo, liste de prises de la vidéo). Vérifié sur le cluster jusqu'à la connexion (T32 pas encore livrée).
+## Sprint 07 — T34 · Page de résultats (D)
+- Date : 2026-12-07
+- Outil : Claude
+- Prompt : « Commence ma T34 du Sprint 07 : page de résultats avec la liste P/A et la confiance, correction manuelle par l'enseignant (corrected_by, audit_log) et boutons d'export, d'après le contrat T04, en mode mock en attendant la T32. »
+- Utilisation : services/web (ResultsPage, appels T04 getSession/getAttendance/correctAttendance/downloadExport, téléchargement authentifié, API simulée P/A + PATCH + export CSV, 9 tests, 25 au total) ; attendance-service : PATCH de correction (app/corrections.py, audit_log, 16 tests) ; docs/t34-resultats.md.
