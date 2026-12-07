@@ -1,0 +1,28 @@
+
+== 0. Démons Swift nécessaires à la suppression réelle ==
+  swift-object-expirer       active
+  swift-container-updater    active
+Mot de passe de svc-storage : 
+
+== 1. Jeton Keystone de svc-storage (projet admin) ==
+Could not load 'reservation_host_unset': module 'blazarclient.v1.shell_commands.hosts' has no attribute 'UnsetAttributeHost'
+  jeton obtenu (non affiché), projet AUTH_526cd8241e0f43ce845ab48e9002fac7
+
+== 2. Dépôt de class-photos/t31/retention-20261206T230336Z.txt avec X-Delete-After: 120 (23:03:37 UTC) ==
+  PUT  -> 201
+
+== 3. Objet présent : en-têtes (23:03:38 UTC) ==
+  HTTP/1.1 200 OK
+  Content-Length: 53
+  X-Delete-At: 1796598338
+  Last-Modified: Sun, 06 Dec 2026 23:03:39 GMT
+  X-Delete-At = 1796598338 = 2026-12-06 23:05:38 UTC
+  fichier sur le disque : /opt/stack/data/swift/drives/sdb1/1/sdb1/objects/101/661/32f15de2e9a6287a656d08aff86a4661/1796598218.17933.data
+
+== 4. Attente de l'expiration (120 s + 5 s) ==
+  GET  -> 404 (23:05:55 UTC, attendu : 404)
+
+== 5. Suppression réelle du fichier par l'expirer (passage toutes les 5 min) ==
+  OK : fichier .data supprimé du disque (23:07:57 UTC, ~120 s après le 404)
+
+== Fin — preuve gardée dans /home/wassima/attendance-preuves/t31-retention.txt ==

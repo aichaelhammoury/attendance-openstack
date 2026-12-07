@@ -1,0 +1,39 @@
+== Comptes : jetons obtenus pour user-c svc-recognition teacher-demo svc-storage admin-demo ==
+
+== Conteneur class-photos (23:32:50 UTC) ==
+  svc-storage      écrit un objet de test            201        attendu 201       OK
+  svc-storage      liste le conteneur                 200        attendu 200|204   OK
+  svc-storage      lit l'objet                        200        attendu 200       OK
+  svc-recognition  liste le conteneur                 200        attendu 200|204   OK
+  svc-recognition  lit l'objet                        200        attendu 200       OK
+  svc-recognition  écrit (interdit)                  403        attendu 403       OK
+  svc-recognition  supprime (interdit)                403        attendu 403       OK
+  teacher-demo     liste le conteneur (interdit)      403        attendu 403|401   OK
+  teacher-demo     lit l'objet (interdit)             403        attendu 403|401   OK
+  teacher-demo     écrit (interdit)                  403        attendu 403|401   OK
+  admin-demo       liste le conteneur (interdit)      403        attendu 403|401   OK
+  admin-demo       lit l'objet (interdit)             403        attendu 403|401   OK
+  admin-demo       écrit (interdit)                  403        attendu 403|401   OK
+  user-c           lit (exception dev swift-viewer)   200        attendu 200       OK
+  user-c           écrit (interdit)                  403        attendu 403       OK
+  svc-storage      supprime l'objet de test           204        attendu 204       OK
+
+== Conteneur reference-photos (23:32:51 UTC) ==
+  svc-storage      écrit un objet de test            201        attendu 201       OK
+  svc-storage      liste le conteneur                 200        attendu 200|204   OK
+  svc-storage      lit l'objet                        200        attendu 200       OK
+  svc-recognition  liste le conteneur                 200        attendu 200|204   OK
+  svc-recognition  lit l'objet                        200        attendu 200       OK
+  svc-recognition  écrit (interdit)                  403        attendu 403       OK
+  svc-recognition  supprime (interdit)                403        attendu 403       OK
+  teacher-demo     liste le conteneur (interdit)      403        attendu 403|401   OK
+  teacher-demo     lit l'objet (interdit)             403        attendu 403|401   OK
+  teacher-demo     écrit (interdit)                  403        attendu 403|401   OK
+  admin-demo       liste le conteneur (interdit)      403        attendu 403|401   OK
+  admin-demo       lit l'objet (interdit)             403        attendu 403|401   OK
+  admin-demo       écrit (interdit)                  403        attendu 403|401   OK
+  user-c           lit (exception dev swift-viewer)   200        attendu 200       OK
+  user-c           écrit (interdit)                  403        attendu 403       OK
+  svc-storage      supprime l'objet de test           204        attendu 204       OK
+
+== Bilan : 32 OK, 0 ÉCHEC — preuve gardée dans /home/wassima/attendance-preuves/t31-acl.txt ==
