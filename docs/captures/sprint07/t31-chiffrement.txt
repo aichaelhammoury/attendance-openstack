@@ -1,0 +1,28 @@
+
+== 1. Configuration du chiffrement (proxy Swift) ==
+  dans le pipeline : encryption
+  dans le pipeline : keymaster
+  clé racine : /etc/swift/keymaster.conf  propriétaire stack  droits 600
+Mot de passe de svc-storage : 
+
+== 2. Dépôt de l'image docs/captures/t29-mailtrap.png ==
+  original : PNG image data, 1087 x 862, 97965 octets, sha256 b5382c9299d79ed5…
+  PUT -> 201
+  fichier sur le disque : /opt/stack/data/swift/drives/sdb1/1/sdb1/objects/169/311/54d783c2a8deafdd0897596731af9311/1796600382.95838.data
+
+== 3. Contenu du fichier sur le disque ==
+  type détecté : data
+  8 premiers octets, original :  89 50 4e 47 0d 0a 1a 0a   (signature PNG : 89 50 4e 47 …)
+  8 premiers octets, disque   :  f8 7b b7 ad b7 76 d4 b0
+  sha256 disque : fe050d8868f27796…  ≠ original : OK, contenu transformé
+  en-tête PNG « IHDR » introuvable sur le disque : OK
+  métadonnées système de Swift (attribut étendu du fichier) :
+    présent : X-Object-Sysmeta-Crypto-Body-Meta
+    présent : X-Object-Sysmeta-Crypto-Etag
+    présent : X-Object-Sysmeta-Crypto-Etag-Mac
+
+== 4. Relecture par l'API (svc-storage) ==
+  sha256 relu : b5382c9299d79ed5…  = original : OK, déchiffrement transparent
+  DELETE (nettoyage) -> 204
+
+== Fin — preuve gardée dans /home/wassima/attendance-preuves/t31-chiffrement.txt ==

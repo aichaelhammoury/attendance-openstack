@@ -1,0 +1,25 @@
+== Simulation (7 déc. 00:17, DRY_RUN=1) ==
+terminé : {'objets': 89, 'references': 74, 'orphelins': 15, 'supprimes': 0}
+
+== Mode réel (Job t31-reel, après la fusion de #62) ==
+2026-12-07 19:08:07,411 INFO reference-janitor démarrage JanitorSettings(container=reference-photos, grace=3600s, max=25, dry_run=False)
+2026-12-07 19:08:21,001 INFO reference-janitor supprimé : reference-photos/V01_ref_01.jpeg
+2026-12-07 19:08:21,129 INFO reference-janitor supprimé : reference-photos/V01_ref_02.jpeg
+2026-12-07 19:08:21,166 INFO reference-janitor supprimé : reference-photos/V01_ref_03.jpeg
+2026-12-07 19:08:21,268 INFO reference-janitor supprimé : reference-photos/V02_ref_01.jpeg
+2026-12-07 19:08:21,310 INFO reference-janitor supprimé : reference-photos/V02_ref_02.jpeg
+2026-12-07 19:08:21,355 INFO reference-janitor supprimé : reference-photos/V02_ref_03.jpeg
+2026-12-07 19:08:21,591 INFO reference-janitor supprimé : reference-photos/V03_ref_01.jpeg
+2026-12-07 19:08:21,642 INFO reference-janitor supprimé : reference-photos/V03_ref_02.jpeg
+2026-12-07 19:08:21,678 INFO reference-janitor supprimé : reference-photos/V03_ref_03.jpeg
+2026-12-07 19:08:21,735 INFO reference-janitor supprimé : reference-photos/V04_ref_01.jpeg
+2026-12-07 19:08:21,773 INFO reference-janitor supprimé : reference-photos/V04_ref_02.jpeg
+2026-12-07 19:08:21,810 INFO reference-janitor supprimé : reference-photos/V04_ref_03.jpeg
+2026-12-07 19:08:21,851 INFO reference-janitor supprimé : reference-photos/V05_ref_01.jpeg
+2026-12-07 19:08:21,907 INFO reference-janitor supprimé : reference-photos/V05_ref_02.jpeg
+2026-12-07 19:08:21,965 INFO reference-janitor supprimé : reference-photos/V05_ref_03.jpeg
+2026-12-07 19:08:22,004 INFO reference-janitor terminé : {'objets': 89, 'references': 74, 'orphelins': 15, 'supprimes': 15}
+
+== Vérification (Job t31-verification) ==
+2026-12-07 19:12:44,722 INFO reference-janitor démarrage JanitorSettings(container=reference-photos, grace=3600s, max=25, dry_run=False)
+2026-12-07 19:12:57,854 INFO reference-janitor terminé : {'objets': 74, 'references': 74, 'orphelins': 0, 'supprimes': 0}
