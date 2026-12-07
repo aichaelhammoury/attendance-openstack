@@ -325,3 +325,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompt : « c quoi la suite pour sprint 7 » puis « ok » (préparation des planches d'annotation et évaluation).
 - Utilisation : scripts/t33_annotation_sheets.py (planches portrait / visages par séance, simulation de la compression de la page d'upload), scripts/t33_evaluate.py (précision et rappel par séance sur une grille seuil × confiance, choix sur LN01–LN03 et contrôle sur LN04–LN05), docs/t33-precision.md. La vérité terrain a été annotée et vérifiée par C sur les planches et les photos d'origine (une proposition du modèle corrigée).
+
+## T26 (correctif, Sprint 07, A) – /api/students via l'Ingress et page web en HTTPS
+- Date : 2026-12-07
+- Outil : Claude
+- Prompt : relecture de la #66 (proxy nginx de la page web) : « vérifie que l'Ingress HTTPS transmet bien chaque préfixe au bon service ».
+- Utilisation : test sans jeton (401 = route existante, 404 = absente) qui a révélé le 404 sur /api/students ; middleware stripPrefix, Ingress séparé, page web sur / ; docs/t26-ingress-tls.md section 5.

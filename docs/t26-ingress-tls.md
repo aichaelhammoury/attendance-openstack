@@ -112,9 +112,37 @@ le corps : une photo envoyée par erreur en HTTP arrive quand même, en HTTPS, �
      dans le fichier hosts (au lieu de 172.24.4.202), puis ouvrir https://attendance.local:8443/api/auth/me.
      Le certificat reste valable : le nom `attendance.local` ne change pas, seul le port change.
 
+## 5. Correctif (Sprint 07) : `/api/students` et page web en HTTPS
+
+**Bug trouvé le 7 déc. 2026** en relisant la #66 : student-service n'a pas de préfixe dans son code (routes
+`/students`, `/modules/...`). L'Ingress transmettait `/api/students/modules` tel quel : **404**. Les tests de la
+section 3 ne l'avaient pas vu, car les faux services `whoami` acceptent n'importe quel chemin.
+
+| Test sans jeton (route existante = 401, route absente = 404) | Avant | Après |
+|---|---|---|
+| `/api/auth/me` | 401 | 401 |
+| `/api/students/modules` | **404** | 401 |
+| `/api/attendance/sessions` | 401 | 401 |
+| `/` (page web) | 404 | 200 |
+
+Correctif :
+- `middleware-strip-students.yaml` : middleware Traefik `stripPrefix` (`/api/students`), comme le fait déjà le
+  nginx de la page web ;
+- `ingress-students-https.yaml` : Ingress séparé pour `/api/students`, car l'annotation de middleware
+  s'applique à tout un Ingress, et auth-service et attendance-service attendent le préfixe complet ;
+- `ingress-https.yaml` : la page web sur `/`. La démo se fait sur `https://attendance.local`, au lieu d'un
+  `kubectl port-forward --address 0.0.0.0` (HTTP en clair, ouvert sur toutes les interfaces du PC).
+
+```bash
+CA=~/attendance-tls/ca.crt; R="--resolve attendance.local:443:172.24.4.202"
+for p in /api/auth/me /api/students/modules /api/attendance/sessions /; do
+  printf '%-28s %s\n' "$p" "$(curl -s -o /dev/null -w '%{http_code}' --cacert $CA $R https://attendance.local$p)"
+done
+```
+
 ## Limites et suite
 
 - Le Secret `attendance-tls` est créé à la main, comme `storage-worker-secrets` : il n'est pas dans Git.
 - Renouvellement manuel avant le 5 décembre 2027 : refaire l'étape 1 (sans recréer la CA) puis le `create secret`.
   Le bonus cert-manager automatise ce renouvellement.
-- Le front (`services/web`) sera ajouté sur `/` quand son manifest Kubernetes existera.
+- Le front (`services/web`) est servi sur `/` depuis le correctif du Sprint 07 (section 5).

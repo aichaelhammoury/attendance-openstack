@@ -4,3 +4,5 @@ resources:
   - middleware-redirect-https.yaml
   - ingress-https.yaml
   - ingress-http-redirect.yaml
+  - middleware-strip-students.yaml   # correctif T26 : /api/students
+  - ingress-students-https.yaml

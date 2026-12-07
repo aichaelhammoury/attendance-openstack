@@ -1,0 +1,22 @@
+# T26 (correctif) — /api/students en HTTPS, avec suppression du préfixe avant student-service.
+# Ingress séparé : l'annotation router.middlewares s'applique à toutes les routes d'un Ingress, et
+# auth-service et attendance-service, eux, attendent le préfixe complet.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api-students-https
+  namespace: attendance
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: attendance-strip-api-students@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [attendance.local]
+      secretName: attendance-tls
+  rules:
+    - host: attendance.local
+      http:
+        paths:
+          - {path: /api/students, pathType: Prefix, backend: {service: {name: student-service, port: {number: 8000}}}}
