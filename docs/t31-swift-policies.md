@@ -55,7 +55,8 @@ la table et supprime les **orphelins**. Il ne dépend pas de la façon dont l'é
 |---|---|---|
 | `GRACE_SECONDS` | 3600 | student-service dépose la photo dans Swift **avant** d'écrire la ligne en base : un objet récent sans ligne peut être un envoi en cours |
 | `MAX_DELETIONS` | 25 | au-delà, **rien** n'est supprimé et le Job échoue (base vide, mauvaise base…) |
-| `DRY_RUN` | 0 | `1` : affiche ce qui serait supprimé sans rien supprimer |
+| `DRY_RUN` | **1** (livré en simulation) | affiche ce qui serait supprimé sans rien supprimer ; passer à `0` dans une PR séparée après vérification |
+| base vide | — | aucun objet référencé alors que le conteneur en contient : **rien** n'est supprimé et le Job échoue |
 
 Moindre privilège : le rôle PostgreSQL `reference_janitor` (V8) ne lit que `swift_container` et `swift_object`
 (droit par colonne) : aucun accès aux étudiants, consentements ni embeddings. Côté Swift, le Job utilise
@@ -82,13 +83,15 @@ de l'étudiant ; le nettoyage supprime ensuite ses portraits dans Swift.
    unset OS_PW DB_PW
    ```
 
-Preuve après la fusion (simulation, puis réel) :
+Preuve après la fusion. Le CronJob est livré en simulation (relecture de D) : lancer un passage tout de
+suite et lire ce qu'il **supprimerait** :
 
 ```bash
-kubectl -n attendance create job --from=cronjob/reference-janitor t31-simulation --dry-run=client -o yaml \
-  | kubectl set env --local -f - DRY_RUN=1 -o yaml | kubectl apply -f -
-kubectl -n attendance logs job/t31-simulation
+kubectl -n attendance create job --from=cronjob/reference-janitor t31-simulation
+kubectl -n attendance logs -f job/t31-simulation      # « [simulation] serait supprimé : … » ou 0 orphelin
 ```
+
+Si la liste est celle attendue, passer `DRY_RUN` à `"0"` dans une PR séparée ; Argo CD l'appliquera.
 
 ## 2. ACL par compte
 

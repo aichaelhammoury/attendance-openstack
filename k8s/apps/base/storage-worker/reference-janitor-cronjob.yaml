@@ -41,7 +41,10 @@ spec:
               env:
                 - {name: GRACE_SECONDS, value: "3600"}   # ignorer les objets de moins d'1 h (envoi en cours)
                 - {name: MAX_DELETIONS, value: "25"}     # au-delà : rien supprimé, erreur à vérifier
-                - {name: DRY_RUN, value: "0"}
+                # Livré en SIMULATION (relecture de D sur #56) : Argo CD déploie main tout seul, le premier
+                # passage ne doit rien supprimer. Passer à "0" dans une PR séparée, après avoir vérifié
+                # la simulation (journaux : « 0 orphelin » ou la liste attendue).
+                - {name: DRY_RUN, value: "1"}
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

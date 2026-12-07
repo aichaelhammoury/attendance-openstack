@@ -12,6 +12,8 @@ Garde-fous :
   - délai de grâce (1 h par défaut) : student-service dépose la photo dans Swift AVANT d'écrire la ligne
     en base, un objet très récent sans ligne peut donc être un envoi en cours ;
   - plafond MAX_DELETIONS (25 par défaut) : au-delà, rien n'est supprimé (base vide, mauvaise base…) ;
+  - base vide : si aucun objet n'est référencé alors que le conteneur en contient, rien n'est supprimé
+    (le plafond seul ne protège pas avec moins de MAX_DELETIONS portraits) ;
   - DRY_RUN=1 : affiche ce qui serait supprimé sans rien supprimer.
 
     python -m app.purge_references
@@ -35,6 +37,10 @@ class ConfigError(Exception):
 
 class TooManyDeletions(Exception):
     """Plus d'orphelins que MAX_DELETIONS : arrêt sans rien supprimer."""
+
+
+class EmptyReferences(Exception):
+    """Aucun objet référencé en base alors que le conteneur en contient : arrêt sans rien supprimer."""
 
 
 @dataclass(frozen=True)
@@ -114,6 +120,11 @@ def find_orphans(objects: list[dict], referenced: set[str], now: datetime, grace
 def purge(swift, container: str, referenced: set[str], now: datetime, settings: JanitorSettings) -> dict:
     """Supprime les orphelins. swift : objet avec get_container() et delete_object() (swiftclient)."""
     _, objects = swift.get_container(container, full_listing=True)
+    if objects and not referenced:
+        raise EmptyReferences(
+            f"{len(objects)} objets dans {container} mais aucune référence en base "
+            "(base vide ou mauvaise base ?) : rien supprimé, à vérifier"
+        )
     orphans = find_orphans(objects, referenced, now, settings.grace_seconds)
     summary = {
         "objets": len(objects),
@@ -178,7 +189,7 @@ def main() -> int:
         summary = purge(
             swift_connection(settings), settings.container, referenced, datetime.now(UTC), settings
         )
-    except (ConfigError, TooManyDeletions) as exc:
+    except (ConfigError, TooManyDeletions, EmptyReferences) as exc:
         log.error("%s", exc)
         return 2
     log.info("terminé : %s", summary)
