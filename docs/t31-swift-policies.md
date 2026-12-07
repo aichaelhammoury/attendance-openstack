@@ -14,8 +14,8 @@ La configuration de base vient de T11 (`infra/terraform/swift/`, `docs/t11-swift
 | `infra/swift/t31-acl.sh` | Preuve 2 : matrice des droits, 32 contrôles |
 | `infra/swift/t31-encryption.sh` | Preuve 3 : chiffrement au repos |
 
-Les scripts écrivent leurs preuves dans `~/attendance-preuves/` ; les sorties du 6 déc. 2026 sont gardées dans
-le dépôt (sans secret : codes HTTP, noms d'objets, identifiant de projet) pour la revue du Sprint 07 :
+Les scripts écrivent leurs preuves dans `~/attendance-preuves/` ; les sorties (6 déc. 2026 ; nettoyage le 7 déc.) sont
+gardées dans le dépôt (sans secret : codes HTTP, noms d'objets, identifiant de projet) pour la revue du Sprint 07 :
 
 | Preuve | Fichier |
 |---|---|
