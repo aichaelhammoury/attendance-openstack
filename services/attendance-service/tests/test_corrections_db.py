@@ -6,7 +6,7 @@ import pytest
 from app.attendance import SQL_UPSERT_ATTENDANCE, PostgresAttendanceStore, SessionNotReady
 from app.corrections import AUDIT_ACTION, CorrectionBody, PostgresCorrectionStore, StudentNotOnList
 from app.recognition import PostgresRecognitionStore
-from tests.test_attendance_db import DSN, CapturePublisher, db, event, seance, student  # noqa: F401
+from tests.test_attendance_db import DSN, CapturePublisher, close, db, event, seance, student  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not DSN, reason="Requires disposable pgvector database")
 
@@ -15,6 +15,7 @@ def test_correction_enregistree_auditee_et_jamais_ecrasee(db):  # noqa: F811
     amina, omar = student(db, "Alaoui", "Amina"), student(db, "Bennani", "Omar")
     karim = student(db, "Tazi", "Karim")  # inscrit, hors liste officielle
     sid, (p1,) = seance(db, [amina, omar], [karim], photos=1)
+    close(sid)  # l'enseignant a fini d'envoyer ses photos
     PostgresRecognitionStore(DSN, CapturePublisher()).save(event(sid, p1, [(amina, 0.8)]))
     corrections = PostgresCorrectionStore(DSN)
 

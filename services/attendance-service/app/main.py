@@ -5,13 +5,15 @@ Contrat : docs/T04-microservices/openapi/attendance-service.yaml
   GET  /api/attendance/sessions?module_id=…           (teacher du module ou admin)
   POST /api/attendance/sessions                        (teacher du module) → 201
   POST /api/attendance/sessions/{session_id}/photos   (teacher de la séance) → 202 + photo.uploaded
+  POST /api/attendance/sessions/{session_id}/close    (teacher de la séance) → fin de l'envoi des photos
   GET  /api/attendance/sessions/{session_id}/photos   (teacher de la séance ou admin)
   GET  /api/attendance/sessions/{session_id}/recognized (teacher de la séance ou admin) — T27
   GET  /api/attendance/sessions/{session_id}/attendance?status=P|A (teacher de la séance ou admin) — T32
   GET  /api/attendance/sessions/{session_id}/export?format=csv|xlsx (teacher de la séance ou admin) — T32
   PATCH /api/attendance/sessions/{session_id}/attendance/{student_id} (teacher de la séance) — T34
 Consommateur Kafka faces.recognized (T27, app/worker.py) lancé au démarrage si CONSUMER_ENABLED=true ;
-la dernière photo traitée d'une séance déclenche la comparaison P/A et attendance.generated (T32).
+une fois la séance terminée (POST /close), la dernière photo traitée déclenche la comparaison P/A et
+attendance.generated (T32) ; si tout est déjà traité, /close la déclenche lui-même.
 La correction manuelle (PATCH, T34) passe la ligne en MANUAL et écrit dans auth.audit_log
 (app/corrections.py).
 """
@@ -26,7 +28,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Depends, FastAPI, File, Header, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 
-from app.attendance import AttendanceStore, PostgresAttendanceStore, SessionNotReady
+from app.attendance import AttendanceStore, NoPhotos, PostgresAttendanceStore, SessionNotReady
 from app.config import get_settings
 from app.corrections import CorrectionBody, CorrectionStore, PostgresCorrectionStore, StudentNotOnList
 from app.events import KafkaPublisher, Publisher, PublishError, photo_uploaded_headers
@@ -35,7 +37,13 @@ from app.guard import Credentials, JwksKeySource, JwtGuard, Principal
 from app.photos import read_photo
 from app.problems import ProblemError, install_problem_handlers
 from app.recognition import PostgresRecognitionStore, RecognitionStore
-from app.repository import PhotoLimitReached, PostgresRepository, Repository, SessionNotFound
+from app.repository import (
+    PhotoLimitReached,
+    PostgresRepository,
+    Repository,
+    SessionClosed,
+    SessionNotFound,
+)
 from app.sessions import SessionCreate, create_session, list_sessions
 from app.worker import Health
 from app.worker import start as start_worker
@@ -45,7 +53,6 @@ VERSION = os.getenv("APP_VERSION", "0.1.0")
 PREFIX = "/api/attendance"
 # Espace de noms des photo_id dérivés de l'Idempotency-Key (même clé = même photo)
 IDEMPOTENCY_NS = uuid.UUID("6f1c3a52-2b8e-4d1e-9a3b-24a7e1f0c901")
-CLOSED_STATUSES = {"READY", "FAILED"}
 
 health = Health()
 
@@ -260,6 +267,36 @@ def export_sheet(
     return Response(body, media_type=media, headers={"Content-Disposition": disposition})
 
 
+def _closed(status: str) -> ProblemError:
+    return ProblemError(
+        409, "Séance terminée", f"Plus aucune photo n'est acceptée (statut {status}).", "conflict"
+    )
+
+
+@app.post(PREFIX + "/sessions/{session_id}/close")
+def close_session(
+    session_id: uuid.UUID, user: User, repo: Repo, store: Attendance, publisher: Pub
+) -> dict[str, Any]:
+    """L'enseignant a envoyé toutes ses photos : la séance passe en PROCESSING, puis READY (ou FAILED).
+
+    READY tout de suite si les photos sont déjà traitées. Un second appel renvoie le statut actuel.
+    """
+    _session_for(repo, session_id, user, allow_admin=False)
+    try:
+        status = store.close(str(session_id), publisher)
+    except NoPhotos as exc:
+        raise ProblemError(
+            409, "Aucune photo", "Envoyez au moins une photo avant de terminer la séance.", "no-photos"
+        ) from exc
+    except PublishError as exc:
+        raise ProblemError(
+            503, "Service indisponible", "La séance n'a pas pu être terminée, réessayez.", "unavailable"
+        ) from exc
+    except LookupError as exc:
+        raise ProblemError(404, "Séance introuvable", slug="not-found") from exc
+    return {"session_id": str(session_id), "status": status}
+
+
 @app.post(PREFIX + "/sessions/{session_id}/photos", status_code=202)
 async def upload_photo(
     session_id: uuid.UUID,
@@ -271,8 +308,8 @@ async def upload_photo(
 ) -> dict[str, Any]:
     settings = get_settings()
     session = _session_for(repo, session_id, user, allow_admin=False)
-    if session.status in CLOSED_STATUSES:
-        raise ProblemError(409, "Séance terminée", "La liste de cette séance est déjà produite.", "conflict")
+    if session.status != "OPEN":
+        raise _closed(session.status)
 
     photo = await read_photo(file, settings.max_photo_bytes)
 
@@ -294,6 +331,8 @@ async def upload_photo(
         )
     except SessionNotFound as exc:
         raise ProblemError(404, "Séance introuvable", slug="not-found") from exc
+    except SessionClosed as exc:
+        raise _closed(exc.status) from exc
     except PhotoLimitReached as exc:
         raise ProblemError(
             409,

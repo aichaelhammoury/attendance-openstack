@@ -1,6 +1,8 @@
 """Comparaison P/A et liste de présence (T32, Sprint 07).
 
-Quand la dernière photo d'une séance est traitée (RECOGNIZED ou FAILED), on compare les étudiants reconnus
+L'enseignant envoie ses photos une par une (séance OPEN), puis termine la séance (POST /close) : elle passe
+en PROCESSING et plus aucune photo n'est acceptée. Quand la dernière photo d'une séance PROCESSING est
+traitée (RECOGNIZED ou FAILED), ou tout de suite à la clôture si tout est déjà traité, on compare les reconnus
 (attendance.recognized_faces, T27) à la liste copiée à la création de la séance (attendance.session_roster) :
   - sur la liste officielle ET reconnu   -> P (confiance = meilleur score sur toutes les photos) ;
   - sur la liste officielle, non reconnu -> A ;
@@ -28,6 +30,7 @@ FROM attendance.class_photos WHERE session_id = %s
 """
 SQL_SESSION_LOCK = "SELECT status FROM attendance.sessions WHERE id = %s FOR UPDATE"
 SQL_SET_STATUS = "UPDATE attendance.sessions SET status = %s WHERE id = %s"
+SQL_PHOTO_TOTAL = "SELECT count(*) FROM attendance.class_photos WHERE session_id = %s"
 # Une ligne par étudiant de la liste officielle ; une correction manuelle reste telle quelle.
 SQL_UPSERT_ATTENDANCE = """
 INSERT INTO attendance.attendance (session_id, student_id, status, source, confidence)
@@ -70,6 +73,10 @@ SQL_UNKNOWN_FACES = (
 )
 
 
+class NoPhotos(Exception):
+    """Clôture demandée alors qu'aucune photo n'a été envoyée : 409 (la liste serait « tous absents »)."""
+
+
 class SessionNotReady(Exception):
     """La liste P/A n'existe pas encore (séance OPEN, PROCESSING ou FAILED) : 409."""
 
@@ -81,11 +88,12 @@ class SessionNotReady(Exception):
 def generate_if_complete(conn, session_id: str) -> dict[str, Any] | None:
     """À appeler dans la transaction qui vient d'enregistrer un résultat de photo.
 
-    Renvoie l'événement attendance.generated à publier (avant le COMMIT), ou None si des photos sont
-    encore en cours, si la séance est déjà close, ou si toutes ses photos ont échoué (séance FAILED).
+    Renvoie l'événement attendance.generated à publier (avant le COMMIT), ou None si la séance n'est pas
+    terminée par l'enseignant (OPEN : d'autres photos peuvent arriver), si des photos sont encore en cours,
+    si la liste est déjà produite, ou si toutes ses photos ont échoué (séance FAILED).
     """
     row = conn.execute(SQL_SESSION_LOCK, (session_id,)).fetchone()  # sérialise deux photos simultanées
-    if row is None or row[0] in ("READY", "FAILED"):
+    if row is None or row[0] != "PROCESSING":
         return None
     pending, recognized, _unknown = conn.execute(SQL_PENDING, (session_id,)).fetchone()
     if pending:
@@ -96,6 +104,26 @@ def generate_if_complete(conn, session_id: str) -> dict[str, Any] | None:
     conn.execute(SQL_UPSERT_ATTENDANCE, {"session_id": session_id})
     conn.execute(SQL_SET_STATUS, ("READY", session_id))
     return attendance_generated_event(session_id, read_sheet(conn, session_id))
+
+
+def close_session(conn, session_id: str) -> tuple[str, dict[str, Any] | None]:
+    """L'enseignant termine la séance (POST /close) : OPEN -> PROCESSING, plus aucune photo acceptée.
+
+    Si toutes les photos sont déjà traitées, la comparaison est faite tout de suite (même transaction).
+    Renvoie (nouveau statut, événement à publier avant le COMMIT ou None). Un second appel ne change rien
+    (double clic, nouvel essai après une coupure) : il renvoie le statut actuel.
+    """
+    row = conn.execute(SQL_SESSION_LOCK, (session_id,)).fetchone()
+    if row is None:
+        raise LookupError(session_id)
+    if row[0] != "OPEN":
+        return row[0], None
+    if conn.execute(SQL_PHOTO_TOTAL, (session_id,)).fetchone()[0] == 0:
+        raise NoPhotos(session_id)
+    conn.execute(SQL_SET_STATUS, ("PROCESSING", session_id))
+    event = generate_if_complete(conn, session_id)
+    (status,) = conn.execute(SQL_SESSION_LOCK, (session_id,)).fetchone()
+    return status, event
 
 
 def read_sheet(conn, session_id: str) -> dict[str, Any]:
@@ -187,6 +215,8 @@ def attendance_generated_event(session_id: str, sheet: dict[str, Any]) -> dict[s
 class AttendanceStore(Protocol):
     def sheet(self, session_id: str) -> dict[str, Any]: ...
 
+    def close(self, session_id: str, publisher: Any) -> str: ...
+
 
 class PostgresAttendanceStore:
     def __init__(self, dsn: str) -> None:
@@ -201,3 +231,16 @@ class PostgresAttendanceStore:
         if sheet["session"]["status"] != "READY":
             raise SessionNotReady(sheet["session"]["status"])
         return sheet
+
+    def close(self, session_id: str, publisher: Any) -> str:
+        """Termine la séance ; publie attendance.generated avant le COMMIT si la liste est produite.
+
+        Si Kafka refuse (PublishError), la transaction est annulée : la séance reste OPEN, on peut réessayer.
+        """
+        import psycopg
+
+        with psycopg.connect(self._dsn, connect_timeout=5) as conn, conn.transaction():
+            status, event = close_session(conn, session_id)
+            if event is not None:
+                publisher.publish_event(TOPIC_ATTENDANCE_GENERATED, session_id, event)
+        return status

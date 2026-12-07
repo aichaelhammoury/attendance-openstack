@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app import main
 from app.events import PublishError
 from app.guard import JwtGuard, StaticKeySource
-from app.repository import PhotoLimitReached, SessionInfo, SessionNotFound
+from app.repository import PhotoLimitReached, SessionClosed, SessionInfo, SessionNotFound
 
 TEACHER = "kst-teacher-1"
 OTHER_TEACHER = "kst-teacher-2"
@@ -55,6 +55,8 @@ class FakeRepo:
             raise SessionNotFound(session_id)
         if photo_id in self.photos:
             return self.photos[photo_id], False
+        if self.sessions[session_id].status != "OPEN":
+            raise SessionClosed(self.sessions[session_id].status)
         active = [p for p in self.list_photos(session_id) if p["status"] != "FAILED"]
         if len(active) >= max_photos:
             raise PhotoLimitReached(session_id)
@@ -82,12 +84,18 @@ class FakeRepo:
 class FakePublisher:
     def __init__(self) -> None:
         self.messages: list[tuple[str, bytes, dict[str, str]]] = []
+        self.events: list[tuple[str, str, dict]] = []
         self.fail = False
 
     def publish_photo(self, key, value, headers):
         if self.fail:
             raise PublishError("broker indisponible")
         self.messages.append((key, value, headers))
+
+    def publish_event(self, topic, key, event):
+        if self.fail:
+            raise PublishError("broker indisponible")
+        self.events.append((topic, key, event))
 
     def is_ready(self):
         return not self.fail

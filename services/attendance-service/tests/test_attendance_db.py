@@ -1,4 +1,5 @@
-"""T32 avec un vrai PostgreSQL jetable (V1 + V7) : comparaison P/A déclenchée par la dernière photo.
+"""T32 avec un vrai PostgreSQL jetable (V1 + V7) : la séance est terminée par l'enseignant (POST /close),
+puis la comparaison P/A est déclenchée par la dernière photo traitée (ou tout de suite si tout est traité).
 
 Lancé seulement si ATTENDANCE_TEST_DATABASE_URL est défini (base vide pgvector, jamais celle de l'équipe).
 """
@@ -12,9 +13,11 @@ import psycopg
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from app.attendance import PostgresAttendanceStore, SessionNotReady
+from app.attendance import NoPhotos, PostgresAttendanceStore, SessionNotReady
 from app.events import PublishError
+from app.photos import CheckedPhoto
 from app.recognition import PostgresRecognitionStore, TransientError, parse_event
+from app.repository import PostgresRepository, SessionClosed
 
 ROOT = Path(__file__).resolve().parents[3]
 DSN = os.getenv("ATTENDANCE_TEST_DATABASE_URL")
@@ -114,6 +117,11 @@ def session_status(db, sid):
     return db.execute("SELECT status FROM attendance.sessions WHERE id = %s", (sid,)).fetchone()[0]
 
 
+def close(sid, pub=None):
+    """POST /close de l'enseignant."""
+    return PostgresAttendanceStore(DSN).close(sid, pub or CapturePublisher())
+
+
 def test_flux_complet_derniere_photo(db):
     amina, omar = student(db, "Alaoui", "Amina"), student(db, "Bennani", "Omar")
     sara = student(db, "Chraibi", "Sara")
@@ -128,6 +136,7 @@ def test_flux_complet_derniere_photo(db):
     assert pub.events == [] and session_status(db, sid) == "OPEN"  # une photo encore en cours
     with pytest.raises(SessionNotReady):
         sheets.sheet(sid)
+    assert close(sid, pub) == "PROCESSING"  # l'enseignant a fini ; p2 pas encore traitée
 
     assert str(store.save(event(sid, p2, [(amina, 0.834), (omar, 0.55), (stranger, 0.5)], unknown=1))) == (
         "SAVED+ATTENDANCE"
@@ -164,6 +173,7 @@ def test_correction_manuelle_jamais_ecrasee(db):
         (sid, omar),
     )
     store = PostgresRecognitionStore(DSN, CapturePublisher())
+    assert close(sid) == "PROCESSING"
     assert str(store.save(event(sid, p1, [(amina, 0.8)]))) == "SAVED+ATTENDANCE"
     rows = dict(
         db.execute(
@@ -179,13 +189,14 @@ def test_kafka_indisponible_tout_est_annule_puis_rejoue(db):
     amina = student(db, "Alaoui", "Amina")
     sid, (p1,) = seance(db, [amina], photos=1)
     msg = event(sid, p1, [(amina, 0.8)])
+    close(sid)
 
     with pytest.raises(TransientError):
         PostgresRecognitionStore(DSN, CapturePublisher(fail=True)).save(msg)
     photo = db.execute("SELECT status FROM attendance.class_photos WHERE id = %s", (p1,)).fetchone()[0]
     sql_count = "SELECT count(*) FROM attendance.attendance WHERE session_id = %s"
     count = db.execute(sql_count, (sid,)).fetchone()[0]
-    assert (photo, session_status(db, sid), count) == ("STORED", "OPEN", 0)  # rien n'a été validé
+    assert (photo, session_status(db, sid), count) == ("STORED", "PROCESSING", 0)  # rien n'a été validé
 
     pub = CapturePublisher()
     assert str(PostgresRecognitionStore(DSN, pub).save(msg)) == "SAVED+ATTENDANCE"  # même message relu
@@ -197,6 +208,7 @@ def test_toutes_les_photos_echouent_seance_failed_sans_liste(db):
     sid, (p1, p2) = seance(db, [amina])
     pub = CapturePublisher()
     store = PostgresRecognitionStore(DSN, pub)
+    close(sid, pub)
     store.save(event(sid, p1, [], status="FAILED"))
     assert str(store.save(event(sid, p2, [], status="FAILED"))) == "SAVED"
     assert session_status(db, sid) == "FAILED" and pub.events == []
@@ -208,6 +220,7 @@ def test_une_photo_echouee_et_une_reussie_donnent_une_liste(db):
     amina, omar = student(db, "Alaoui", "Amina"), student(db, "Bennani", "Omar")
     sid, (p1, p2) = seance(db, [amina, omar])
     store = PostgresRecognitionStore(DSN, CapturePublisher())
+    close(sid)
     store.save(event(sid, p1, [], status="FAILED"))
     assert str(store.save(event(sid, p2, [(omar, 0.9)]))) == "SAVED+ATTENDANCE"
     counts = PostgresAttendanceStore(DSN).sheet(sid)["counts"]
@@ -217,5 +230,97 @@ def test_une_photo_echouee_et_une_reussie_donnent_une_liste(db):
 def test_lecture_seule_sans_producteur_ne_genere_rien(db):
     amina = student(db, "Alaoui", "Amina")
     sid, (p1,) = seance(db, [amina], photos=1)
+    db.execute("UPDATE attendance.sessions SET status = 'PROCESSING' WHERE id = %s", (sid,))
     assert str(PostgresRecognitionStore(DSN).save(event(sid, p1, [(amina, 0.8)]))) == "SAVED"
+    assert session_status(db, sid) == "PROCESSING"
+
+
+# --- Séance terminée par l'enseignant (POST /close) ------------------------------------------
+def send_photo(sid):
+    """Nouvel envoi par l'API (T24), puis le storage-worker la range dans Swift (STORED)."""
+    pid = str(uuid.uuid4())
+    PostgresRepository(DSN).create_photo(
+        sid, pid, CheckedPhoto(b"img", "image/jpeg", "b" * 64), "teacher", 5, publish=lambda: None
+    )
+    with psycopg.connect(DSN, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE attendance.class_photos SET status = 'STORED', swift_object = %s WHERE id = %s",
+            (uuid.uuid4().hex, pid),
+        )
+    return pid
+
+
+def test_photos_envoyees_une_par_une(db):
+    """Le cas trouvé par T35 : la 1re photo est traitée avant l'envoi de la 2e."""
+    amina, omar = student(db, "Alaoui", "Amina"), student(db, "Bennani", "Omar")
+    sid, (p1,) = seance(db, [amina, omar], photos=1)
+    pub = CapturePublisher()
+    store = PostgresRecognitionStore(DSN, pub)
+
+    assert str(store.save(event(sid, p1, [(amina, 0.8)]))) == "SAVED"
+    assert session_status(db, sid) == "OPEN" and pub.events == []  # plus de READY trop tôt
+
+    p2 = send_photo(sid)  # avant : 409 « liste déjà produite »
+    assert close(sid, pub) == "PROCESSING"
+    assert str(store.save(event(sid, p2, [(omar, 0.7)]))) == "SAVED+ATTENDANCE"
+    counts = PostgresAttendanceStore(DSN).sheet(sid)["counts"]
+    assert (counts["present"], counts["absent"], len(pub.events)) == (2, 0, 1)
+
+
+def test_cloture_apres_traitement_liste_immediate(db):
+    amina, omar = student(db, "Alaoui", "Amina"), student(db, "Bennani", "Omar")
+    sid, (p1, p2) = seance(db, [amina, omar])
+    store = PostgresRecognitionStore(DSN, CapturePublisher())
+    store.save(event(sid, p1, [(amina, 0.8)]))
+    store.save(event(sid, p2, [], status="FAILED"))
     assert session_status(db, sid) == "OPEN"
+
+    pub = CapturePublisher()
+    assert close(sid, pub) == "READY"
+    [(topic, key, ev)] = pub.events
+    assert (topic, key) == ("attendance.generated", sid)
+    assert list(Draft202012Validator(SCHEMA, format_checker=FormatChecker()).iter_errors(ev)) == []
+    assert ev["data"]["absent_student_ids"] == [omar]
+
+    assert close(sid, pub) == "READY" and len(pub.events) == 1  # double clic : rien de plus
+
+
+def test_cloture_toutes_echouees_failed(db):
+    amina = student(db, "Alaoui", "Amina")
+    sid, (p1,) = seance(db, [amina], photos=1)
+    PostgresRecognitionStore(DSN, CapturePublisher()).save(event(sid, p1, [], status="FAILED"))
+    pub = CapturePublisher()
+    assert close(sid, pub) == "FAILED" and pub.events == []
+
+
+def test_cloture_sans_photo_refusee(db):
+    amina = student(db, "Alaoui", "Amina")
+    sid, _ = seance(db, [amina], photos=0)
+    with pytest.raises(NoPhotos):
+        close(sid)
+    assert session_status(db, sid) == "OPEN"
+
+
+def test_photo_refusee_apres_cloture(db):
+    amina = student(db, "Alaoui", "Amina")
+    sid, _ = seance(db, [amina], photos=1)
+    close(sid)
+    with pytest.raises(SessionClosed):
+        send_photo(sid)
+    sql = "SELECT count(*) FROM attendance.class_photos WHERE session_id = %s"
+    assert db.execute(sql, (sid,)).fetchone()[0] == 1  # la photo refusée n'est pas enregistrée
+
+
+def test_cloture_kafka_indisponible_rien_ne_change(db):
+    amina = student(db, "Alaoui", "Amina")
+    sid, (p1,) = seance(db, [amina], photos=1)
+    PostgresRecognitionStore(DSN, CapturePublisher()).save(event(sid, p1, [(amina, 0.9)]))
+    with pytest.raises(PublishError):
+        close(sid, CapturePublisher(fail=True))
+    assert session_status(db, sid) == "OPEN"  # l'enseignant peut réessayer
+    assert close(sid) == "READY"
+
+
+def test_seance_inconnue(db):
+    with pytest.raises(LookupError):
+        close(str(uuid.uuid4()))

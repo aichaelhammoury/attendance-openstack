@@ -10,7 +10,8 @@ from jsonschema import Draft202012Validator, FormatChecker
 from openpyxl import load_workbook
 
 from app import main
-from app.attendance import SessionNotReady, attendance_generated_event
+from app.attendance import NoPhotos, SessionNotReady, attendance_generated_event
+from app.events import PublishError
 from app.export import safe_cell, to_csv
 from tests.conftest import ADMIN, OTHER_TEACHER, READY_SESSION, SESSION, auth
 
@@ -54,14 +55,24 @@ SHEET = {
 
 
 class FakeAttendance:
+    closed: list[str] = []
+    result = "PROCESSING"
+
     def sheet(self, session_id):
         if session_id != READY_SESSION:
             raise SessionNotReady("PROCESSING")
         return SHEET
 
+    def close(self, session_id, publisher):
+        if isinstance(self.result, Exception):
+            raise self.result
+        self.closed.append(session_id)
+        return self.result
+
 
 @pytest.fixture
 def att_client(client):
+    FakeAttendance.closed, FakeAttendance.result = [], "PROCESSING"
     main.app.dependency_overrides[main.get_attendance_store] = FakeAttendance
     return client
 
@@ -91,6 +102,38 @@ def test_admin_autorise_autre_enseignant_refuse(att_client):
     assert r.status_code == 403
     assert r.headers["content-type"] == "application/problem+json"
     assert att_client.get(url()).status_code == 401
+
+
+def test_terminer_la_seance(att_client):
+    r = att_client.post(url(SESSION, "close"), headers=auth())
+    assert r.status_code == 200
+    assert r.json() == {"session_id": SESSION, "status": "PROCESSING"}
+    assert FakeAttendance.closed == [SESSION]
+
+
+def test_terminer_droits(att_client):
+    assert att_client.post(url(SESSION, "close")).status_code == 401
+    assert att_client.post(url(SESSION, "close"), headers=auth(OTHER_TEACHER)).status_code == 403
+    # l'admin consulte mais ne termine pas la séance d'un enseignant
+    assert att_client.post(url(SESSION, "close"), headers=auth(ADMIN, ["admin"])).status_code == 403
+    assert FakeAttendance.closed == []
+
+
+def test_terminer_sans_photo_409(att_client):
+    FakeAttendance.result = NoPhotos(SESSION)
+    r = att_client.post(url(SESSION, "close"), headers=auth())
+    assert r.status_code == 409
+    assert r.json()["type"].endswith("no-photos")
+
+
+def test_terminer_kafka_indisponible_503(att_client):
+    FakeAttendance.result = PublishError("broker indisponible")
+    assert att_client.post(url(SESSION, "close"), headers=auth()).status_code == 503
+
+
+def test_terminer_seance_inconnue_404(att_client):
+    other = "33333333-3333-4333-8333-333333333333"
+    assert att_client.post(url(other, "close"), headers=auth()).status_code == 404
 
 
 def test_liste_pas_prete_409(att_client):

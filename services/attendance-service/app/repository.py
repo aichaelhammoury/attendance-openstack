@@ -40,6 +40,14 @@ class SessionNotFound(Exception):
     pass
 
 
+class SessionClosed(Exception):
+    """La séance n'est plus OPEN (terminée par l'enseignant ou liste produite) : plus de photo."""
+
+    def __init__(self, status: str) -> None:
+        super().__init__(status)
+        self.status = status
+
+
 def photo_to_api(row: tuple) -> dict[str, Any]:
     """Ligne SQL -> schéma ClassPhoto du contrat T04."""
     (pid, sid, status, container, obj, _ctype, size, checksum, delete_at, faces, by, at) = row
@@ -101,11 +109,14 @@ class PostgresRepository:
         Renvoie (photo, created) ; created=False si cette photo existait déjà (Idempotency-Key rejouée).
         """
         with self._connect() as conn, conn.transaction():
-            if conn.execute(SQL_SESSION_LOCK, (session_id,)).fetchone() is None:
+            session = conn.execute(SQL_SESSION_LOCK, (session_id,)).fetchone()
+            if session is None:
                 raise SessionNotFound(session_id)
             existing = conn.execute(SQL_PHOTO, (photo_id,)).fetchone()
             if existing:
                 return photo_to_api(existing), False
+            if session[2] != "OPEN":  # revérifié sous le verrou : une clôture a pu passer entre-temps
+                raise SessionClosed(session[2])
             (count,) = conn.execute(SQL_COUNT, (session_id,)).fetchone()
             if count >= max_photos:
                 raise PhotoLimitReached(session_id)
