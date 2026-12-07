@@ -41,10 +41,10 @@ spec:
               env:
                 - {name: GRACE_SECONDS, value: "3600"}   # ignorer les objets de moins d'1 h (envoi en cours)
                 - {name: MAX_DELETIONS, value: "25"}     # au-delà : rien supprimé, erreur à vérifier
-                # Livré en SIMULATION (relecture de D sur #56) : Argo CD déploie main tout seul, le premier
-                # passage ne doit rien supprimer. Passer à "0" dans une PR séparée, après avoir vérifié
-                # la simulation (journaux : « 0 orphelin » ou la liste attendue).
-                - {name: DRY_RUN, value: "1"}
+                # Livré en SIMULATION (relecture de D sur #56). Simulation vérifiée le 7 déc. : 15 orphelins
+                # (portraits V01 à V05, 3 chacun), absents de toutes les séances ; C (propriétaire du jeu de
+                # données) a confirmé qu'ils ne servent plus et en garde une copie. Passage en mode réel.
+                - {name: DRY_RUN, value: "0"}
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
