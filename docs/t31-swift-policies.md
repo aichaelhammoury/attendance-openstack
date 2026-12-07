@@ -55,7 +55,7 @@ la table et supprime les **orphelins**. Il ne dépend pas de la façon dont l'é
 |---|---|---|
 | `GRACE_SECONDS` | 3600 | student-service dépose la photo dans Swift **avant** d'écrire la ligne en base : un objet récent sans ligne peut être un envoi en cours |
 | `MAX_DELETIONS` | 25 | au-delà, **rien** n'est supprimé et le Job échoue (base vide, mauvaise base…) |
-| `DRY_RUN` | **1** (livré en simulation) | affiche ce qui serait supprimé sans rien supprimer ; passer à `0` dans une PR séparée après vérification |
+| `DRY_RUN` | **0** depuis le 7 déc. (livré à 1, en simulation) | à 1, affiche ce qui serait supprimé sans rien supprimer ; passé à 0 après vérification de la simulation (15 orphelins V01 à V05, confirmés inutiles par C) |
 | base vide | — | aucun objet référencé alors que le conteneur en contient : **rien** n'est supprimé et le Job échoue |
 
 Moindre privilège : le rôle PostgreSQL `reference_janitor` (V8) ne lit que `swift_container` et `swift_object`
