@@ -1,0 +1,33 @@
+# T35 — Liste attendue pour la photo LN04/IMG_9719 (séance LN04-TEST, identités LN04-NN = ID du dataset triés).
+# P = étudiant visible sur la photo (vérifié par C, T33), A = absent de la photo. 15 P sur 27.
+# LN04000020 (000320) est tête baissée : reconnu sur le JPEG 2560 px envoyé par la page d'upload (0,8 Mo),
+# pas sur le PNG d'origine (14 Mo, refusé de toute façon par la limite de 8 Mo). Les 2 visages inconnus
+# n'ont pas de référence dans le dataset (personnes masquées sur d'autres photos) : ce ne sont pas des étudiants de la liste.
+cne;statut
+LN04000001;P
+LN04000002;P
+LN04000003;A
+LN04000004;P
+LN04000005;A
+LN04000006;A
+LN04000007;A
+LN04000008;A
+LN04000009;P
+LN04000010;P
+LN04000011;A
+LN04000012;P
+LN04000013;A
+LN04000014;A
+LN04000015;A
+LN04000016;P
+LN04000017;P
+LN04000018;P
+LN04000019;P
+LN04000020;P
+LN04000021;P
+LN04000022;P
+LN04000023;A
+LN04000024;P
+LN04000025;A
+LN04000026;A
+LN04000027;P
