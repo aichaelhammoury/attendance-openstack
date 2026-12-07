@@ -7,7 +7,11 @@ Contrat : `docs/T04-microservices/openapi/attendance-service.yaml` :
 - `PATCH /sessions/{id}/attendance/{student_id}` ;
 - `GET /sessions/{id}/export`.
 
-Les endpoints côté serveur viennent de T32 (B). En attendant, la page tourne sur l'API simulée, qui respecte le contrat. Elle marchera avec le vrai service sans changement.
+Côté serveur :
+- `GET /attendance` et `GET /export` viennent de T32 (B, PR #61) ;
+- le PATCH de correction est dans T34 (D) : `services/attendance-service/app/corrections.py` (B a confirmé que la correction manuelle fait partie de T34).
+
+Avec `VITE_API_MODE=mock`, la page tourne aussi sur l'API simulée, qui respecte le même contrat.
 
 ## Ce qui est livré
 
@@ -20,6 +24,8 @@ Les endpoints côté serveur viennent de T32 (B). En attendant, la page tourne s
 | Types du contrat (`AttendanceSheet`, `AttendanceRecord`, `AttendanceCorrection`, `Counts`) | `src/api/types.ts` |
 | API simulée : liste P/A, PATCH, export CSV, 400/403/404/409 | `src/api/mock.ts` |
 | 9 tests (25 au total) | `src/app.test.tsx` |
+| **Serveur** : `PATCH /sessions/{id}/attendance/{student_id}` (correction + `auth.audit_log`, une transaction) | `services/attendance-service/app/corrections.py`, route dans `app/main.py` |
+| Tests du PATCH : 14 sans base, 2 sur un vrai PostgreSQL | `tests/test_corrections.py`, `tests/test_corrections_db.py` |
 
 ## Ce que voit l'enseignant
 
@@ -40,7 +46,26 @@ Les endpoints côté serveur viennent de T32 (B). En attendant, la page tourne s
 5. **Exports** : boutons « Exporter en CSV » et « Exporter en Excel ».
    - Le fichier est téléchargé avec le JWT, puis enregistré sous le nom donné par le serveur (ex. `CLOUD-S5_2026-12-01.csv`).
    - En cas d'erreur, le message du serveur (RFC 7807) s'affiche.
-6. **Section « Reconnus mais absents de la liste officielle »** : le champ `flagged` du contrat.
+6. **Section « Reconnus mais absents de la liste officielle »** : le champ `flagged` du contrat. Un étudiant reconnu mais pas inscrit au module arrive sans nom : la page affiche « Étudiant non inscrit à ce module ».
+
+## Le PATCH côté serveur
+
+Ce qui se passe dans une seule transaction (la correction et l'audit sont enregistrés ensemble ou pas du tout) :
+1. **Contrôles** :
+   - séance de l'enseignant connecté (`sub` du JWT) ; l'admin et un autre enseignant reçoivent 403 ;
+   - liste produite (READY), sinon 409 ;
+   - étudiant sur la liste officielle, sinon 404.
+2. **Mise à jour de la ligne `attendance.attendance`** :
+   - `status` = nouveau statut et `source` = `MANUAL` ;
+   - `corrected_by` = ID Keystone pris dans le JWT, jamais dans le corps de la requête ;
+   - `corrected_at` et `correction_reason` remplis.
+3. **Ligne dans `auth.audit_log`** :
+   - `action = ATTENDANCE_CORRECTED`, `record_id` = la ligne corrigée ;
+   - `details` = séance, étudiant, statut avant et après, raison.
+   - Le rôle `attendance_app` a déjà ce droit, donc pas de migration.
+4. La comparaison P/A de T32 n'écrase jamais une ligne `MANUAL`. Un test le vérifie sur un vrai PostgreSQL.
+
+Raison : 3 à 200 caractères, espaces autour retirés (« ␣␣␣ » est refusé). Corps invalide : 400 (RFC 7807).
 
 ## Choix
 
@@ -90,7 +115,17 @@ npm run build
 
 `tsc` et `vite build` passent sans erreur.
 
+attendance-service : **75 tests OK**, ruff OK, dont 14 nouveaux pour le PATCH :
+- droits : 401, 403 pour l'admin, un autre enseignant et un étudiant ;
+- 6 corps invalides refusés en 400 ;
+- 409 quand la liste n'est pas prête, 404 pour un étudiant hors liste et pour une séance inconnue.
+
+Sur une base PostgreSQL jetable (V1 + V7) : 8 OK, dont les 2 nouveaux :
+- correction enregistrée, `audit_log` rempli, et une nouvelle comparaison P/A qui ne l'écrase pas ;
+- refus tant que la liste n'est pas prête.
+
 ## Reste à faire
 
-- Brancher sur le vrai service quand T32 (B) sera fusionnée. Le PATCH de correction côté serveur reste à attribuer : T32 (B) ou T34 (D).
+- Cette branche contient T32 (#61) en attendant sa fusion ; une fois #61 fusionnée, la PR #60 ne montre plus que T34.
+- Essai de bout en bout sur le cluster (page → vraie liste → correction → export) quand #61 et #60 seront déployées.
 - Bonus : miniatures des visages, quand les URL temporaires Swift de T31 (A) seront disponibles.

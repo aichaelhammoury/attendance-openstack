@@ -9,9 +9,11 @@ Contrat : docs/T04-microservices/openapi/attendance-service.yaml
   GET  /api/attendance/sessions/{session_id}/recognized (teacher de la séance ou admin) — T27
   GET  /api/attendance/sessions/{session_id}/attendance?status=P|A (teacher de la séance ou admin) — T32
   GET  /api/attendance/sessions/{session_id}/export?format=csv|xlsx (teacher de la séance ou admin) — T32
+  PATCH /api/attendance/sessions/{session_id}/attendance/{student_id} (teacher de la séance) — T34
 Consommateur Kafka faces.recognized (T27, app/worker.py) lancé au démarrage si CONSUMER_ENABLED=true ;
 la dernière photo traitée d'une séance déclenche la comparaison P/A et attendance.generated (T32).
-La correction manuelle (PATCH …/attendance/{student_id}) appartient à T34.
+La correction manuelle (PATCH, T34) passe la ligne en MANUAL et écrit dans auth.audit_log
+(app/corrections.py).
 """
 
 import logging
@@ -26,6 +28,7 @@ from fastapi.responses import JSONResponse, Response
 
 from app.attendance import AttendanceStore, PostgresAttendanceStore, SessionNotReady
 from app.config import get_settings
+from app.corrections import CorrectionBody, CorrectionStore, PostgresCorrectionStore, StudentNotOnList
 from app.events import KafkaPublisher, Publisher, PublishError, photo_uploaded_headers
 from app.export import CSV_TYPE, XLSX_TYPE, filename, to_csv, to_xlsx
 from app.guard import Credentials, JwksKeySource, JwtGuard, Principal
@@ -80,6 +83,7 @@ class _Lazy:
     publisher: Publisher | None = None
     recognition: RecognitionStore | None = None
     attendance: AttendanceStore | None = None
+    corrections: CorrectionStore | None = None
 
 
 def get_guard() -> JwtGuard:
@@ -114,6 +118,12 @@ def get_attendance_store() -> AttendanceStore:
     return _Lazy.attendance
 
 
+def get_correction_store() -> CorrectionStore:
+    if _Lazy.corrections is None:
+        _Lazy.corrections = PostgresCorrectionStore(get_settings().database_url)
+    return _Lazy.corrections
+
+
 def current_user(credentials: Credentials, guard: Annotated[JwtGuard, Depends(get_guard)]) -> Principal:
     """JWT RS256 d'auth-service vérifié localement (guard.py de T17) : 401 si absent, invalide ou expiré."""
     return guard.authenticate(credentials)
@@ -124,6 +134,7 @@ Repo = Annotated[Repository, Depends(get_repo)]
 Pub = Annotated[Publisher, Depends(get_publisher)]
 Recognition = Annotated[RecognitionStore, Depends(get_recognition_store)]
 Attendance = Annotated[AttendanceStore, Depends(get_attendance_store)]
+Corrections = Annotated[CorrectionStore, Depends(get_correction_store)]
 
 
 def _session_for(repo: Repository, session_id: uuid.UUID, user: Principal, allow_admin: bool):
@@ -198,6 +209,37 @@ def attendance_sheet(
         "records": records,
         "flagged": sheet["flagged"],
     }
+
+
+@app.patch(PREFIX + "/sessions/{session_id}/attendance/{student_id}")
+def correct_attendance(
+    session_id: uuid.UUID,
+    student_id: uuid.UUID,
+    body: CorrectionBody,
+    user: User,
+    repo: Repo,
+    store: Corrections,
+) -> dict[str, Any]:
+    """Correction manuelle (T34) : enseignant de la séance seulement, raison obligatoire, audit_log."""
+    _session_for(repo, session_id, user, allow_admin=False)  # l'admin consulte mais ne corrige pas
+    try:
+        return store.correct(str(session_id), str(student_id), body, user.id)
+    except SessionNotReady as exc:
+        raise ProblemError(
+            409,
+            "Liste pas encore prête",
+            f"La reconnaissance de cette séance n'est pas terminée (statut {exc.status}).",
+            "not-ready",
+        ) from exc
+    except StudentNotOnList as exc:
+        raise ProblemError(
+            404,
+            "Étudiant introuvable",
+            "Cet étudiant n'est pas sur la liste officielle de la séance.",
+            "not-found",
+        ) from exc
+    except LookupError as exc:
+        raise ProblemError(404, "Séance introuvable", slug="not-found") from exc
 
 
 @app.get(PREFIX + "/sessions/{session_id}/export")

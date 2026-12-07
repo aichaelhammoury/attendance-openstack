@@ -119,7 +119,11 @@ function sheetFor(session: Session): AttendanceSheet {
     correction_reason: null,
     updated_at: `${session.date}T10:45:00Z`,
   }));
-  const flagged = [{ student_id: `${session.id.slice(0, 24)}000000000099`, cne: 'D134999999', first_name: 'Adam', last_name: 'MANSOURI', confidence: 0.58 }];
+  const flagged = [
+    { student_id: `${session.id.slice(0, 24)}000000000099`, cne: 'D134999999', first_name: 'Adam', last_name: 'MANSOURI', confidence: 0.58 },
+    // Reconnu mais pas inscrit au module : T32 n'envoie que l'UUID et le score
+    { student_id: `${session.id.slice(0, 24)}000000000098`, confidence: 0.47 },
+  ];
   const sheet = { session_id: session.id, counts: countsOf(records, flagged.length, 2), records, flagged };
   sheets.set(session.id, sheet);
   return sheet;

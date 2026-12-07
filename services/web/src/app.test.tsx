@@ -223,6 +223,7 @@ describe('liste de présence (T34)', () => {
     expect(within(row('KABBAJ Hiba')).getByText(/à vérifier/)).toBeTruthy();
     expect(screen.getByText('Reconnus mais absents de la liste officielle')).toBeTruthy();
     expect(screen.getByText('MANSOURI Adam')).toBeTruthy();
+    expect(screen.getByText('Étudiant non inscrit à ce module')).toBeTruthy(); // flagged sans nom (T32)
   });
 
   it('trie par nom et filtre les absents ou les cas à vérifier', async () => {

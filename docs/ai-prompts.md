@@ -307,4 +307,4 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Date : 2026-12-07
 - Outil : Claude
 - Prompt : « Commence ma T34 du Sprint 07 : page de résultats avec la liste P/A et la confiance, correction manuelle par l'enseignant (corrected_by, audit_log) et boutons d'export, d'après le contrat T04, en mode mock en attendant la T32. »
-- Utilisation : services/web (ResultsPage, appels T04 getSession/getAttendance/correctAttendance/downloadExport, téléchargement authentifié, API simulée P/A + PATCH + export CSV, 9 tests, 25 au total), docs/t34-resultats.md.
+- Utilisation : services/web (ResultsPage, appels T04 getSession/getAttendance/correctAttendance/downloadExport, téléchargement authentifié, API simulée P/A + PATCH + export CSV, 9 tests, 25 au total) ; attendance-service : PATCH de correction (app/corrections.py, audit_log, 16 tests) ; docs/t34-resultats.md.

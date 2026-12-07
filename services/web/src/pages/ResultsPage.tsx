@@ -239,12 +239,17 @@ export default function ResultsPage() {
           <h2>Reconnus mais absents de la liste officielle</h2>
           <p className="muted">Inscrits au module, mais pas sur la liste officielle de la séance : à vérifier avec l'administration.</p>
           <ul className="roster">
-            {sheet.flagged.map((f, i) => (
-              <li key={f.student_id ?? i} className="card student">
-                <strong>{f.last_name} {f.first_name}</strong>
-                <span className="muted"> · {f.cne}{f.confidence != null ? ` · score ${score(f.confidence)}` : ''}</span>
-              </li>
-            ))}
+            {sheet.flagged.map((f, i) => {
+              // Reconnu mais inconnu de la séance (pas inscrit au module) : le serveur n'envoie que l'UUID
+              const name = [f.last_name, f.first_name].filter(Boolean).join(' ') || 'Étudiant non inscrit à ce module';
+              const details = [f.cne, f.confidence != null ? `score ${score(f.confidence)}` : null].filter(Boolean);
+              return (
+                <li key={f.student_id ?? i} className="card student">
+                  <strong>{name}</strong>
+                  {details.length > 0 && <span className="muted"> · {details.join(' · ')}</span>}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
