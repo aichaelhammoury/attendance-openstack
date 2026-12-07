@@ -1,7 +1,8 @@
 # T27 · Squelette du service de présences : résultats de reconnaissance (Sprint 06, rôle B)
 
 attendance-service consomme `faces.recognized`, enregistre par séance les étudiants reconnus et leur
-confiance, et les expose à l'interface. La comparaison avec la liste officielle (P/A) viendra avec T32.
+confiance, et les expose à l'interface. La comparaison avec la liste officielle (P/A) est faite par T32
+([t32-comparaison-export.md](t32-comparaison-export.md)).
 
 ## Flux
 
