@@ -159,7 +159,9 @@ export default function ResultsPage() {
         {header}
         <p className="card" role="status">{notReady}</p>
         {canCorrect && (session.status === 'OPEN' || session.status === 'PROCESSING') && (
-          <Link className="button" to={`/sessions/${session.id}/upload`}>Envoyer une photo</Link>
+          <Link className="button" to={`/sessions/${session.id}/upload`}>
+            {session.status === 'OPEN' ? 'Envoyer une photo' : 'Suivre le traitement'}
+          </Link>
         )}
       </section>
     );
