@@ -43,3 +43,6 @@ data/
 # T35 : exports de présence (noms des étudiants), jamais versionnés
 docs/captures/**/t35-*.csv
 docs/captures/**/t35-*.xlsx
+
+# T40 : résultats bruts des tests de charge (CSV k6 et métriques) ; seuls les PNG vont dans docs/
+resultats/

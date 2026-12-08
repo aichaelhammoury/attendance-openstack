@@ -275,6 +275,31 @@ jobs:
       - name: Tests
         run: pytest -q
 
+  # T40 (Sprint 08, E) : outils des tests de charge. Le test réel (k6) tourne contre DevStack :
+  # docs/t40-tests-de-charge.md. Ici : lecture des sorties Kafka/Kubernetes/k6 et syntaxe du script k6.
+  charge-outils:
+    name: Tests de charge T40 (outils)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tests/load
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
+        run: pip install pytest==8.3.4 ruff==0.8.4
+      - name: Lint (ruff)
+        run: |
+          ruff check --config ../../services/ruff.toml .
+          ruff format --config ../../services/ruff.toml --check .
+      - name: Tests
+        run: pytest -q
+      - name: Syntaxe du script k6
+        run: cp t40_upload.js /tmp/t40.mjs && node --check /tmp/t40.mjs
+
   deploy-tags:
     name: "Déploiement : tags d'image"
     needs: [ci-ok]
@@ -315,14 +340,15 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [python, web, sprint04-demo, k8s-manifests, e2e-outils]
+    needs: [python, web, sprint04-demo, k8s-manifests, e2e-outils, charge-outils]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les jobs sont verts ?
         run: |
-          echo "python=${{ needs.python.result }} web=${{ needs.web.result }} demo=${{ needs.sprint04-demo.result }} k8s=${{ needs.k8s-manifests.result }} e2e=${{ needs.e2e-outils.result }}"
+          echo "python=${{ needs.python.result }} web=${{ needs.web.result }} demo=${{ needs.sprint04-demo.result }} k8s=${{ needs.k8s-manifests.result }} e2e=${{ needs.e2e-outils.result }} charge=${{ needs.charge-outils.result }}"
           test "${{ needs.python.result }}" = success &&
           test "${{ needs.web.result }}" = success &&
           test "${{ needs.sprint04-demo.result }}" = success &&
           test "${{ needs.k8s-manifests.result }}" = success &&
-          test "${{ needs.e2e-outils.result }}" = success
+          test "${{ needs.e2e-outils.result }}" = success &&
+          test "${{ needs.charge-outils.result }}" = success

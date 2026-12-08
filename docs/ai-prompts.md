@@ -333,3 +333,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude
 - Prompt : relecture de la #66 (proxy nginx de la page web) : « vérifie que l'Ingress HTTPS transmet bien chaque préfixe au bon service ».
 - Utilisation : test sans jeton (401 = route existante, 404 = absente) qui a révélé le 404 sur /api/students ; middleware stripPrefix, Ingress séparé, page web sur / ; docs/t26-ingress-tls.md section 5.
+
+## Sprint 08 — T40 · Tests de charge (E)
+- Date : 2026-12-08
+- Outil : Claude Code
+- Prompt : « voir le guide de sprint 8 alors commencer svp, je pense que j'ai terminé le sprint 7 » (énoncé du Sprint 08 collé).
+- Utilisation : tests/load/t40_upload.js (k6 : scénarios fumee, montee 1→20 enseignants, rafale de 200 photos ; seuils de réussite), tests/load/t40_metrics.py (relevé en lecture seule des pods de reconnaissance, du CPU du HPA et du lag Kafka), tests/load/t40_graphs.py (graphiques PNG pour le rapport), 7 tests sans cluster dans le job CI charge-outils, docs/t40-tests-de-charge.md. Graphiques vérifiés sur des données fictives ; essais réels à faire sur le cluster après T38 (C) et T39 (D).
