@@ -31,6 +31,8 @@ Pourquoi **k6** : un seul exécutable (pas de dépendance Python à installer), 
 | `montee` (défaut) | 1 → `VUS_MAX` enseignants (20 par défaut) : 2 min de montée, 3 min jusqu'au maximum, 5 min de plateau, 2 min de descente ; `PHOTOS_PAR_SEANCE` photos par séance (3 par défaut, 5 au plus) avec 1 s entre deux photos | graphique **pods qui montent puis redescendent** (T38) |
 | `rafale` | `RAFALE` photos (200 par défaut) d'un coup : 40 séances de 5 photos envoyées en parallèle, sans pause | **rafale de 200 photos absorbée par Kafka** (T39 §3) |
 
+**Rafale T39 et rafale T40 sont complémentaires.** `scripts/kafka/t39_rafale.py` (D) publie les 200 messages **directement dans Kafka** et compte chaque photo à chaque étape : il prouve qu'aucune n'est perdue. Le scénario `rafale` de T40 envoie les 200 photos **par l'API publique**, comme 40 enseignants : il mesure en plus l'upload (attendance-service, Ingress) et produit les graphiques. Les deux CSV peuvent figurer côte à côte dans le rapport.
+
 ### Critères de réussite (seuils k6)
 
 - moins de 1 % d'uploads en erreur (`http_req_failed{etape:upload}`) ;
