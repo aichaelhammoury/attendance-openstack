@@ -50,6 +50,9 @@ spec:
             # Rôle reference_janitor (migration V8, T31) : clé à ajouter à postgres-secrets AVANT la fusion
             - name: FLYWAY_PLACEHOLDERS_REFERENCE_JANITOR_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-secrets, key: REFERENCE_JANITOR_PASSWORD}}
+            # Rôle embedding_sync (migration V9, T18) : clé à ajouter dans postgres.env avant le Job
+            - name: FLYWAY_PLACEHOLDERS_EMBEDDING_SYNC_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-secrets, key: EMBEDDING_SYNC_PASSWORD}}
             - {name: HOME, value: /tmp}
           volumeMounts:
             - {name: migrations, mountPath: /flyway/migrations, readOnly: true}
