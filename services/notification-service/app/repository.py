@@ -2,9 +2,12 @@
 « absences répétées » et pour qu'un enseignant ne voie que les notifications de ses séances."""
 
 import json
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 COLUMNS = (
     "id::text, template, channel, recipient_masked, subject, status, attempts, last_error, "
@@ -16,6 +19,10 @@ SQL_CLAIM = (
     "ON CONFLICT (source_event_id) DO NOTHING"
 )
 SQL_BY_EVENT = "SELECT id::text, status FROM notification.notifications WHERE source_event_id = %s"
+# T39 : un seul pod traite un même message à la fois (verrou PostgreSQL lié à la connexion, libéré
+# automatiquement si le pod meurt). Même principe que faces.processed_events dans face-recognition.
+SQL_TRY_LOCK = "SELECT pg_try_advisory_lock(hashtextextended(%s, 0))"
+SQL_UNLOCK = "SELECT pg_advisory_unlock(hashtextextended(%s, 0))"
 SQL_SENT = (
     "UPDATE notification.notifications SET status = 'SENT', sent_at = now(), attempts = attempts + 1, "
     "last_error = NULL, recipient = NULL, params = NULL WHERE id = %s"
@@ -119,6 +126,16 @@ class Repository:
 
     def mark_failed(self, notification_id: str, error: str) -> None:
         self._run(SQL_FAILED, (error[:500], notification_id))
+
+    def try_lock(self, event_id: str) -> bool:
+        """True si ce pod obtient le message ; False si un autre pod le traite en ce moment."""
+        return bool(self._run(SQL_TRY_LOCK, ("notification:" + event_id,))[0][0])
+
+    def unlock(self, event_id: str) -> None:
+        try:
+            self._run(SQL_UNLOCK, ("notification:" + event_id,))
+        except Exception:  # connexion perdue : PostgreSQL a déjà libéré le verrou
+            log.warning("verrou %s : connexion perdue, verrou déjà libéré", event_id)
 
     def is_processed(self, event_id: str) -> bool:
         return bool(self._run(SQL_IS_PROCESSED, (event_id,)))

@@ -2,7 +2,9 @@
 
 Pour chaque message :
   1. contrôle du contrat T09 (sinon : journalisé puis ignoré) ;
-  2. doublon ? (processed_events) → ignoré ;
+  2. verrou sur l'event_id (T39) : si un autre pod traite le même message au même moment (rééquilibrage
+     du groupe Kafka avec 2 réplicas), on relira le message plus tard au lieu d'envoyer l'e-mail en double ;
+     doublon ? (processed_events) → ignoré ;
   3. une notification PENDING par e-mail, identifiée par l'event_id d'origine (UNIQUE) : rejouer le
      message ne renvoie pas un e-mail déjà parti ;
   4. envoi SMTP avec 2 nouveaux essais rapides ; en cas d'échec : FAILED + raison, relançable par l'admin
@@ -56,18 +58,25 @@ class Notifier:
         doc = parse(topic, value)
         event_id, data = doc["event_id"], doc["data"]
         try:
-            if self.repo.is_processed(event_id):
-                return "duplicate"
-            if topic == "attendance.generated":
-                outcomes = [self._attendance_ready(event_id, data)]
-                outcomes += self._repeated_absences(event_id, data)
-            else:
-                outcomes = [
-                    self.deliver(
-                        event_id, data["template"], data["to"], data["params"], data.get("session_id")
-                    )
-                ]
-            self.repo.mark_processed(event_id, topic)
+            if not self.repo.try_lock(event_id):
+                raise TransientError(
+                    "message en cours de traitement par un autre pod, nouvel essai plus tard"
+                )
+            try:
+                if self.repo.is_processed(event_id):
+                    return "duplicate"
+                if topic == "attendance.generated":
+                    outcomes = [self._attendance_ready(event_id, data)]
+                    outcomes += self._repeated_absences(event_id, data)
+                else:
+                    outcomes = [
+                        self.deliver(
+                            event_id, data["template"], data["to"], data["params"], data.get("session_id")
+                        )
+                    ]
+                self.repo.mark_processed(event_id, topic)
+            finally:
+                self.repo.unlock(event_id)
         except (InvalidMessage, TransientError):
             raise
         except Exception as exc:  # psycopg.OperationalError, etc.
