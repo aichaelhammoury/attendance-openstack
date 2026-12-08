@@ -1,7 +1,7 @@
 // T40 (Sprint 08, E) — Test de charge k6 : de nombreux enseignants envoient leurs photos en même temps.
 //
 // Chaque utilisateur virtuel (VU) joue un enseignant, par les mêmes API publiques que la page web (T35) :
-//   1. POST /api/auth/login                          (une fois, puis à nouveau avant l'expiration du jeton)
+//   1. POST /api/auth/login                          UNE SEULE FOIS pour tout le test (setup), voir plus bas
 //   2. POST /api/attendance/sessions                 séance neuve
 //   3. POST /api/attendance/sessions/{id}/photos     PHOTOS_PAR_SEANCE photos (≤ 5, limite de T24)
 //   4. POST /api/attendance/sessions/{id}/close      l'enseignant a fini
@@ -13,14 +13,20 @@
 //   rafale           : RAFALE photos d'un coup (200 par défaut, T39 §3), réparties en séances de 5 photos
 //   fumee            : 1 enseignant, 1 séance — vérifier le script avant un vrai test
 //
+// Connexion unique : auth-service accepte 5 tentatives de connexion par minute et par IP (T04,
+// LOGIN_RATE_LIMIT), réussies ou non. Si chaque VU se connectait, 35 des 40 VU de la rafale recevraient
+// un 429. On se connecte donc une fois dans setup() et tous les VU partagent le jeton (valable 15 min,
+// ACCESS_TOKEN_TTL de T17). Le scénario le plus long dure 13 min ; au-delà de 14 min le test s'arrête.
+//
 // Exemple (port-forward de l'Ingress sur 127.0.0.1:8443, voir docs/t40-tests-de-charge.md) :
 //   k6 run -e BASE_URL=https://attendance.local -e CONNECT_TO=127.0.0.1:8443 \
-//          -e USERNAME=teacher-demo -e MODULE_ID=<uuid> -e PHOTO=LN04_IMG_9719.png \
+//          -e USERNAME=teacher-demo -e MODULE_ID=<module de test> -e PHOTO=LN04_IMG_9719.png \
 //          --out csv=resultats/k6.csv --summary-export=resultats/k6-resume.json tests/load/t40_upload.js
 // Le mot de passe se passe par la variable d'environnement T40_PASSWORD (jamais en argument ni dans Git).
 
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
+import exec from 'k6/execution';
 import { Counter, Trend } from 'k6/metrics';
 
 const BASE_URL = (__ENV.BASE_URL || 'https://attendance.local').replace(/\/$/, '');
@@ -106,32 +112,31 @@ export function setup() {
   if (PHOTOS.length === 0) {
     fail('PHOTO est obligatoire (une ou plusieurs photos de groupe, séparées par des virgules)');
   }
-  return {};
-}
-
-// État propre à chaque VU (chaque VU a sa copie du module)
-let jeton = null;
-let jetonDepuis = 0;
-
-function login() {
+  // Une seule connexion pour tout le test (limite de 5 connexions par minute et par IP)
   const res = http.post(
     `${BASE_URL}/api/auth/login`,
     JSON.stringify({ username: USERNAME, password: PASSWORD }),
     { headers: { 'Content-Type': 'application/json' }, tags: { etape: 'login' } },
   );
-  if (!check(res, { 'login 200': (r) => r.status === 200 })) {
-    fail(`connexion refusée : HTTP ${res.status}`);
+  if (res.status !== 200) {
+    fail(`connexion refusée : HTTP ${res.status} ${res.body ? res.body.slice(0, 200) : ''}`);
   }
-  jeton = res.json('access_token');
-  jetonDepuis = Date.now();
+  return { jeton: res.json('access_token'), depuis: Date.now() };
 }
 
-function auth(extra) {
-  // Jeton d'accès valable 15 min (ACCESS_TOKEN_TTL de T17) : on se reconnecte après 10 min
-  if (!jeton || Date.now() - jetonDepuis > 10 * 60 * 1000) {
-    login();
+const JETON_MAX_MS = 14 * 60 * 1000; // jeton valable 15 min : marge d'une minute
+
+function auth(data, extra) {
+  if (Date.now() - data.depuis > JETON_MAX_MS) {
+    exec.test.abort('jeton bientôt expiré (15 min) : raccourcir le scénario');
   }
-  return Object.assign({ Authorization: `Bearer ${jeton}` }, extra || {});
+  return Object.assign({ Authorization: `Bearer ${data.jeton}` }, extra || {});
+}
+
+function stopSi401(res) {
+  if (res.status === 401) {
+    exec.test.abort('HTTP 401 : jeton refusé ou expiré, inutile de continuer');
+  }
 }
 
 function uuid4() {
@@ -141,7 +146,7 @@ function uuid4() {
   });
 }
 
-export default function () {
+export default function (data) {
   const nbPhotos = parseInt(__ENV.PHOTOS_PAR_SEANCE_RAFALE || PHOTOS_PAR_SEANCE, 10);
   const pause = parseFloat(__ENV.PAUSE_RAFALE || PAUSE);
 
@@ -156,8 +161,9 @@ export default function () {
       end_time: '10:30',
       room: 'T40',
     }),
-    { headers: auth({ 'Content-Type': 'application/json' }), tags: { etape: 'seance' } },
+    { headers: auth(data, { 'Content-Type': 'application/json' }), tags: { etape: 'seance' } },
   );
+  stopSi401(s);
   if (!check(s, { 'séance 201': (r) => r.status === 201 })) {
     return;
   }
@@ -169,8 +175,9 @@ export default function () {
     const res = http.post(
       `${BASE_URL}/api/attendance/sessions/${sessionId}/photos`,
       { file: http.file(photo.data, photo.name, 'image/' + (photo.name.endsWith('.png') ? 'png' : 'jpeg')) },
-      { headers: auth({ 'Idempotency-Key': uuid4() }), tags: { etape: 'upload' }, timeout: '60s' },
+      { headers: auth(data, { 'Idempotency-Key': uuid4() }), tags: { etape: 'upload' }, timeout: '60s' },
     );
+    stopSi401(res);
     uploadDuree.add(res.timings.duration);
     if (check(res, { 'upload 202': (r) => r.status === 202 })) {
       photosEnvoyees.add(1);
@@ -182,7 +189,7 @@ export default function () {
 
   // 4. Fin de la séance
   const c = http.post(`${BASE_URL}/api/attendance/sessions/${sessionId}/close`, null, {
-    headers: auth(),
+    headers: auth(data),
     tags: { etape: 'close' },
   });
   if (check(c, { 'close 200': (r) => r.status === 200 })) {

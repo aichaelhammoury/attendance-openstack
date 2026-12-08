@@ -16,7 +16,7 @@ T40 mesure le travail des autres tâches du sprint :
 
 | Fichier | Rôle |
 | --- | --- |
-| `t40_upload.js` | Script **k6**. Chaque utilisateur virtuel joue un enseignant : connexion → séance → photos (`POST /photos`) → `POST /close`, par les mêmes API publiques que la page web et T35. |
+| `t40_upload.js` | Script **k6**. Chaque utilisateur virtuel joue un enseignant : séance → photos (`POST /photos`) → `POST /close`, par les mêmes API publiques que la page web et T35. La connexion se fait **une seule fois** au début du test (voir ci-dessous). |
 | `t40_metrics.py` | Relevé du cluster toutes les 5 s, en lecture seule : pods de reconnaissance (demandés et prêts), CPU vu par le HPA, lag Kafka de `photo.uploaded`, `photo.stored` et `faces.recognized`. Seule dépendance : `kubectl`. |
 | `t40_graphs.py` | Assemble le CSV de k6 et celui du relevé en PNG sur le même axe de temps (pods, lag, temps de réponse, et une image combinée). |
 | `test_t40_outils.py` | Tests sans cluster (lecture des sorties Kafka, Kubernetes et k6), lancés en CI. |
@@ -33,6 +33,8 @@ Pourquoi **k6** : un seul exécutable (pas de dépendance Python à installer), 
 
 **Rafale T39 et rafale T40 sont complémentaires.** `scripts/kafka/t39_rafale.py` (D) publie les 200 messages **directement dans Kafka** et compte chaque photo à chaque étape : il prouve qu'aucune n'est perdue. Le scénario `rafale` de T40 envoie les 200 photos **par l'API publique**, comme 40 enseignants : il mesure en plus l'upload (attendance-service, Ingress) et produit les graphiques. Les deux CSV peuvent figurer côte à côte dans le rapport.
 
+**Une seule connexion pour tout le test.** auth-service accepte 5 tentatives de connexion par minute et par IP, réussies ou non (contrat T04, `LOGIN_RATE_LIMIT`). Si chaque utilisateur virtuel se connectait, 35 des 40 de la rafale recevraient un 429 (relu par D dans la #71). Le script se connecte donc une fois dans `setup()` et tous les utilisateurs virtuels partagent le jeton. Il est valable 15 min et le scénario le plus long (`montee`) dure 13 min. Au-delà de 14 min, ou au premier 401, k6 arrête le test avec un message clair.
+
 ### Critères de réussite (seuils k6)
 
 - moins de 1 % d'uploads en erreur (`http_req_failed{etape:upload}`) ;
@@ -48,7 +50,7 @@ Si un seuil n'est pas atteint, k6 se termine avec un code d'erreur et l'indique 
 | Quoi | Qui | Comment |
 | --- | --- | --- |
 | Cluster allumé, application déployée | A | `kubectl get pods -n attendance` : tout en `Running` |
-| Compte enseignant et module de test | B | le même que T35 (`teacher-demo`, module LN04) |
+| Compte enseignant et **module de test** | B | `teacher-demo`, mais un **module de test dédié**, pas LN04 : sinon des dizaines de séances « T40 » rempliraient la liste de `teacher-demo` avant la démo. Le même module sert à la rafale T39 de D. |
 | Photo(s) de groupe | C | photos de test du jeu LN, **jamais commitées** (visages d'étudiants) |
 | HPA de la reconnaissance | C (T38) | `kubectl -n attendance get hpa` |
 | Kafka 3 brokers | D (T39) | `kubectl -n kafka get pods` |
@@ -73,7 +75,7 @@ python tests/load/t40_metrics.py --sortie resultats/montee-metriques.csv
 export T40_PASSWORD='…'          # mot de passe de teacher-demo, jamais dans Git ni en argument
 k6 run -e SCENARIO=montee -e VUS_MAX=20 \
   -e BASE_URL=https://attendance.local -e INSECURE=1 \
-  -e USERNAME=teacher-demo -e MODULE_ID=89f14e4a-84f9-563c-acb8-043489b17bba \
+  -e USERNAME=teacher-demo -e MODULE_ID=<UUID du module de test> \
   -e PHOTO=LN04_IMG_9719.png \
   --out csv=resultats/montee-k6.csv --summary-export=resultats/montee-resume.json \
   tests/load/t40_upload.js
@@ -99,7 +101,7 @@ Les CSV bruts restent dans `resultats/`, ignoré par Git. Seuls les PNG vont dan
 
 ## 4. Après le test : nettoyage
 
-Chaque itération crée une séance (salle `T40`) et des photos dans Swift. Ces séances de test ne doivent pas apparaître dans la démo. Après les essais, les lister avec B et les supprimer, ou les laisser expirer avec la rétention Swift de T31. Ne pas lancer de test de charge **pendant** une démo ou un test de quelqu'un d'autre.
+Chaque itération crée une séance (salle `T40`) **dans le module de test** et des photos dans Swift. Ces séances ne doivent pas apparaître dans la démo : c'est pour ça qu'on n'utilise pas LN04. Après les essais, les lister avec B et les supprimer, ou les laisser expirer avec la rétention Swift de T31. Ne pas lancer de test de charge **pendant** une démo ou un test de quelqu'un d'autre.
 
 ## 5. Résultats
 
@@ -116,6 +118,6 @@ Graphiques : `docs/captures/t40/t40-montee-combine.png`, `docs/captures/t40/t40-
 ## 6. Limites assumées
 
 - Charge générée depuis **un seul poste** : on simule des dizaines d'enseignants, pas des milliers ; c'est l'ordre de grandeur d'une école.
-- Le même compte enseignant sert à tous les utilisateurs virtuels : l'authentification est testée, mais pas 40 comptes différents.
+- Un seul compte et **une seule connexion** pour tous les utilisateurs virtuels (limite de 5 connexions par minute et par IP) : le test charge l'upload et la reconnaissance, pas auth-service ni Keystone. Tester 40 connexions simultanées voudrait dire 40 IP différentes ou relever la limite, ce qui affaiblirait la protection contre la force brute.
 - Le temps de bout en bout (photo → liste P/A) n'est pas mesuré par k6, car il est asynchrone : il se lit sur le graphe du lag (le temps que la file met à revenir à 0). T35 le mesure pour une séance.
 - Si T39 garde 1 seul broker Kafka (manque de RAM), la rafale teste quand même la file d'attente, mais pas la tolérance à la panne d'un broker.
