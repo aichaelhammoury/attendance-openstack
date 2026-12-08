@@ -273,6 +273,12 @@ Réponse : `infra/heat/k8s-cluster.yaml` (template HOT), `infra/heat/deploy.sh` 
 - Prompt : « Fais ma tâche T32 de B (comparaison P/A, attendance.generated, export CSV/Excel) ; vérifie tout avant la PR. » (guide des sprints ouvert)
 - Utilisation : comparaison déclenchée par la dernière photo traitée, dans la transaction de T27 (P / A / signalés, corrections manuelles jamais écrasées, séance FAILED si toutes les photos échouent), attendance.generated publié avant le COMMIT avec un event_id fixe par séance, GET /sessions/{id}/attendance et export CSV/Excel (openpyxl, protection contre l'injection CSV), 19 tests ajoutés (69 au total), test de bout en bout avec un vrai Kafka et lecture par notification-service ; docs/t32-comparaison-export.md. Placée ici pour éviter un conflit avec les entrées ajoutées en fin de fichier.
 
+## Sprint 07 — T32 · Terminer la séance, POST /close (B)
+- Date : 2026-12-07
+- Outil : Claude Code
+- Prompt : « Bug T32 trouvé par T35 (E) : la séance passe READY dès qu'aucune photo n'est en cours, la 2e photo reçoit 409. Idée : POST /sessions/{id}/close appelé par la page d'upload. Tu peux regarder ? »
+- Utilisation : la comparaison ne part plus que pour une séance terminée par l'enseignant (PROCESSING) ; POST /close (OPEN → PROCESSING, liste tout de suite si tout est traité, second appel sans effet, 409 sans photo, 503 et rien de changé si Kafka refuse), photo refusée après la clôture (revérifiée sous le verrou), contrat T04 et script T35 mis à jour ; 99 tests attendance-service et 10 tests T35.
+
 ## T26 — Ingress, API gateway et TLS (Sprint 06, A)
 
 Prompt utilisé : « Faisons le sprint 6 manuellement pas à pas : configurer l'ingress comme point d'entrée
@@ -319,3 +325,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompt : « c quoi la suite pour sprint 7 » puis « ok » (préparation des planches d'annotation et évaluation).
 - Utilisation : scripts/t33_annotation_sheets.py (planches portrait / visages par séance, simulation de la compression de la page d'upload), scripts/t33_evaluate.py (précision et rappel par séance sur une grille seuil × confiance, choix sur LN01–LN03 et contrôle sur LN04–LN05), docs/t33-precision.md. La vérité terrain a été annotée et vérifiée par C sur les planches et les photos d'origine (une proposition du modèle corrigée).
+
+## T26 (correctif, Sprint 07, A) – /api/students via l'Ingress et page web en HTTPS
+- Date : 2026-12-07
+- Outil : Claude
+- Prompt : relecture de la #66 (proxy nginx de la page web) : « vérifie que l'Ingress HTTPS transmet bien chaque préfixe au bon service ».
+- Utilisation : test sans jeton (401 = route existante, 404 = absente) qui a révélé le 404 sur /api/students ; middleware stripPrefix, Ingress séparé, page web sur / ; docs/t26-ingress-tls.md section 5.
