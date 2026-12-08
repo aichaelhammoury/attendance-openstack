@@ -47,7 +47,7 @@ function sessionsOf(m: Module): Session[] {
     photo_count: photos + (uploads.get(`${m.id.slice(0, -2)}${i}${m.id.slice(-1)}`)?.length ?? 0),
     created_at: `${date}T07:00:00Z`,
   }));
-  return [...createdSessions.filter((session) => session.module_id === m.id), ...examples];
+  return [...createdSessions.filter((session) => session.module_id === m.id), ...examples].map(withClose);
 }
 
 // Photos envoyées pendant la démo (T24). L'état avance avec le temps pour simuler
@@ -78,13 +78,27 @@ async function sniff(file: Blob): Promise<string | null> {
   return null;
 }
 
+// Séances terminées par l'enseignant pendant la démo (POST /close, T32). Comme le vrai service :
+// PROCESSING tant qu'une photo est en cours, READY quand toutes sont traitées.
+const closed = new Set<string>();
+
+function photosDone(sessionId: string): boolean {
+  return (uploads.get(sessionId) ?? []).map(photoView).every((p) => p.status === 'RECOGNIZED' || p.status === 'FAILED');
+}
+
+function withClose(session: Session): Session {
+  if (!closed.has(session.id)) return session;
+  return { ...session, status: photosDone(session.id) ? 'READY' : 'PROCESSING' };
+}
+
 function findSession(id: string): Session | undefined {
   return MODULES.flatMap(sessionsOf).find((s) => s.id === id);
 }
 
-/** Pour les tests : vide les photos envoyées et les corrections de listes. */
+/** Pour les tests : vide les photos envoyées, les séances terminées et les corrections de listes. */
 export function resetMockUploads(): void {
   uploads.clear();
+  closed.clear();
   sheets.clear();
 }
 
@@ -236,6 +250,22 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
     }
     return json(200, sessionsOf(module));
   }
+  const closePath = path.match(/^\/attendance\/sessions\/([^/]+)\/close$/);
+  if (method === 'POST' && closePath) {
+    const session = findSession(decodeURIComponent(closePath[1]));
+    if (!session) return problem(404, 'Séance introuvable', 'Aucune séance avec cet identifiant.', url.pathname);
+    if (!(user.roles.includes('teacher') && session.teacher_id === user.id)) {
+      return problem(403, 'Accès refusé', "Seul l'enseignant de la séance peut la terminer.", url.pathname);
+    }
+    if (session.status === 'OPEN') {
+      if ((uploads.get(session.id) ?? []).length === 0) {
+        return problem(409, 'Aucune photo', 'Envoyez au moins une photo avant de terminer la séance.', url.pathname);
+      }
+      closed.add(session.id);
+    }
+    // Second appel (double clic) : rien ne change, on renvoie le statut actuel
+    return json(200, { session_id: session.id, status: withClose(session).status });
+  }
   const sessionPath = path.match(/^\/attendance\/sessions\/([^/]+)(\/attendance(?:\/([^/]+))?|\/export)?$/);
   if (sessionPath && !path.endsWith('/photos')) {
     const session = findSession(decodeURIComponent(sessionPath[1]));
@@ -299,7 +329,7 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
     }
     if (method === 'POST') {
       if (!owner) return problem(403, 'Accès refusé', "Cette séance n'est pas la vôtre.", url.pathname);
-      if (session.status === 'READY' || session.status === 'FAILED') return problem(409, 'Séance terminée', 'La liste de cette séance est déjà produite.', url.pathname);
+      if (session.status !== 'OPEN') return problem(409, 'Séance terminée', `Plus aucune photo n'est acceptée (statut ${session.status}).`, url.pathname);
       const file = init.body instanceof FormData ? init.body.get('file') : null;
       if (!(file instanceof Blob) || file.size === 0) return problem(400, 'Requête invalide', 'Le fichier est vide ou absent.', url.pathname);
       if (file.size > MAX_PHOTO_BYTES) return problem(413, 'Fichier trop volumineux', 'La photo dépasse 8 Mo.', url.pathname);

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
-import { listPhotos, uploadPhoto } from '../api/endpoints';
-import type { ClassPhoto, PhotoStatus } from '../api/types';
+import { closeSession, getSession, listPhotos, uploadPhoto } from '../api/endpoints';
+import type { ClassPhoto, PhotoStatus, SessionStatus } from '../api/types';
+import { STATUS_LABEL } from '../labels';
 import { preparePhoto, type PreparedPhoto } from '../upload/compress';
 
 const PHOTO_LABEL: Record<PhotoStatus, string> = {
@@ -36,6 +37,9 @@ function errorText(e: unknown): string {
 export default function UploadPage() {
   const { sessionId = '' } = useParams();
   const [photos, setPhotos] = useState<ClassPhoto[] | null>(null);
+  // Statut de la séance : OPEN tant que l'enseignant envoie, puis PROCESSING → READY après « Terminer »
+  const [status, setStatus] = useState<SessionStatus | null>(null);
+  const [closing, setClosing] = useState(false);
   const [selected, setSelected] = useState<PreparedPhoto | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +50,9 @@ export default function UploadPage() {
 
   const refresh = useCallback(async () => {
     try {
-      setPhotos(await listPhotos(sessionId));
+      const [list, session] = await Promise.all([listPhotos(sessionId), getSession(sessionId)]);
+      setPhotos(list);
+      setStatus(session.status);
     } catch (e) {
       setError(errorText(e));
     }
@@ -56,8 +62,9 @@ export default function UploadPage() {
     void refresh();
   }, [refresh]);
 
-  // Tant qu'une photo est en cours de traitement, on redemande son état toutes les 3 s
-  const pending = photos?.some((p) => p.status === 'UPLOADED' || p.status === 'STORED') ?? false;
+  // Tant qu'une photo ou la séance est en cours de traitement, on redemande leur état toutes les 3 s
+  const pending =
+    status === 'PROCESSING' || (photos?.some((p) => p.status === 'UPLOADED' || p.status === 'STORED') ?? false);
   useEffect(() => {
     if (!pending) return;
     const timer = setInterval(() => void refresh(), POLL_MS);
@@ -106,8 +113,24 @@ export default function UploadPage() {
     }
   }
 
+  async function onClose() {
+    setClosing(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await closeSession(sessionId);
+      setStatus(result.status); // PROCESSING, ou READY tout de suite si tout est déjà traité
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setClosing(false);
+    }
+  }
+
   const active = photos?.filter((p) => p.status !== 'FAILED').length ?? 0;
   const full = active >= MAX_PHOTOS;
+  const open = status === 'OPEN';
+  const locked = busy || full || !open;
 
   return (
     <section>
@@ -117,16 +140,22 @@ export default function UploadPage() {
         Prenez la classe entière, de face et bien éclairée. Jusqu'à {MAX_PHOTOS} photos pour une grande salle.
       </p>
 
-      <div className="card upload">
+      {status && (
+        <p className="session-state">
+          Séance : <span className={`badge badge-${status.toLowerCase()}`}>{STATUS_LABEL[status]}</span>
+        </p>
+      )}
+
+      {open && <div className="card upload">
         <div className="pickers">
           {/* capture : ouvre directement l'appareil photo arrière du téléphone */}
-          <label className={`button${busy || full ? ' disabled' : ''}`}>
+          <label className={`button${locked ? ' disabled' : ''}`}>
             Prendre une photo
-            <input type="file" accept="image/jpeg,image/png" capture="environment" onChange={onFile} disabled={busy || full} className="visually-hidden" />
+            <input type="file" accept="image/jpeg,image/png" capture="environment" onChange={onFile} disabled={locked} className="visually-hidden" />
           </label>
-          <label className={`button secondary${busy || full ? ' disabled' : ''}`}>
+          <label className={`button secondary${locked ? ' disabled' : ''}`}>
             Choisir un fichier
-            <input type="file" accept="image/jpeg,image/png" onChange={onFile} disabled={busy || full} className="visually-hidden" data-testid="file-input" />
+            <input type="file" accept="image/jpeg,image/png" onChange={onFile} disabled={locked} className="visually-hidden" data-testid="file-input" />
           </label>
         </div>
 
@@ -145,9 +174,36 @@ export default function UploadPage() {
           </div>
         )}
 
-        {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="ok" role="status">{notice}</p>}
-      </div>
+
+        {/* Fin de l'envoi (POST /close, T32) : la comparaison P/A démarre quand tout est traité */}
+        <div className="close-session">
+          <button type="button" className="secondary" onClick={() => void onClose()}
+            disabled={closing || busy || !photos || photos.length === 0 || selected !== null}>
+            {closing ? 'Clôture…' : 'Terminer la séance'}
+          </button>
+          <p className="muted">
+            {photos?.length === 0
+              ? 'Envoyez au moins une photo avant de terminer la séance.'
+              : selected
+                ? "Envoyez d'abord la photo choisie."
+                : 'Quand toutes les photos sont envoyées. Ensuite, plus aucune photo ne sera acceptée.'}
+          </p>
+        </div>
+      </div>}
+
+      {error && <p className="error" role="alert">{error}</p>}
+      {status === 'PROCESSING' && (
+        <p className="ok" role="status">Séance terminée : reconnaissance en cours, la liste sera prête dans quelques instants…</p>
+      )}
+      {status === 'READY' && (
+        <p className="ok" role="status">
+          Liste de présence prête. <Link to={`/sessions/${sessionId}`}>Voir la liste</Link>
+        </p>
+      )}
+      {status === 'FAILED' && (
+        <p className="error" role="alert">Le traitement a échoué pour toutes les photos de cette séance.</p>
+      )}
 
       <h2>Photos envoyées</h2>
       {!photos && <p className="muted">Chargement…</p>}

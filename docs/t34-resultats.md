@@ -151,3 +151,17 @@ Accès à la page pour la démo, comme au Sprint 05 :
 ```sh
 kubectl -n attendance port-forward --address 0.0.0.0 svc/web 8080:8080
 ```
+
+## Bouton « Terminer la séance » (avec la T32 de Salma, PR #67)
+
+Depuis la #67, une séance ne passe plus seule en READY. L'enseignant indique qu'il a envoyé toutes ses photos avec `POST /api/attendance/sessions/{id}/close`. La séance passe alors en PROCESSING (plus aucune photo acceptée), puis en READY quand la dernière photo est traitée, ou tout de suite si tout l'est déjà.
+
+Sur la page d'upload (`UploadPage.tsx`) :
+- le statut de la séance est affiché en haut (`GET /sessions/{id}`) ;
+- le bouton **« Terminer la séance »** reste désactivé tant qu'aucune photo n'est envoyée, ou qu'une photo choisie n'est pas encore partie ;
+- après le clic : la zone d'envoi disparaît et la page affiche « reconnaissance en cours ». Elle redemande l'état toutes les 3 s, jusqu'à « Liste prête » avec un lien **« Voir la liste »** (ou un message en cas d'échec) ;
+- dans la liste des séances, une séance en traitement propose **« Suivre le traitement »** au lieu de « Envoyer une photo ».
+
+L'API simulée applique les mêmes règles : 409 sans photo, double clic sans effet, 403 pour l'admin, 409 pour une photo après la clôture. **4 nouveaux tests, 29 au total.**
+
+À fusionner **juste après la #67** : sans elle, `/close` n'existe pas sur le cluster ; sans ce bouton, les séances resteraient OPEN.

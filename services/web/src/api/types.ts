@@ -101,6 +101,12 @@ export interface AttendanceCorrection {
   reason: string;
 }
 
+/** attendance-service : réponse de POST /sessions/{id}/close (T32) */
+export interface SessionCloseResult {
+  session_id: string;
+  status: Exclude<SessionStatus, 'OPEN'>;
+}
+
 export type ExportFormat = 'csv' | 'xlsx' | 'pdf';
 
 export type PhotoStatus = 'UPLOADED' | 'STORED' | 'RECOGNIZED' | 'FAILED';
