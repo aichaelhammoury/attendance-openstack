@@ -42,6 +42,8 @@ class FakeRepo:
     def __init__(self) -> None:
         self.rows: dict[str, dict] = {}
         self.processed: set[str] = set()
+        self.locked: set[str] = set()
+        self.busy_elsewhere: set[str] = set()  # messages qu'un autre pod est en train de traiter (T39)
         self.absent_counts: list[Absences] = []
         self.sessions = {SESSION: TEACHER}
         self.down = False
@@ -84,6 +86,16 @@ class FakeRepo:
     def mark_failed(self, nid, error):
         self.rows[nid].update(status="FAILED", last_error=error)
         self.rows[nid]["attempts"] += 1
+
+    def try_lock(self, event_id):
+        self._check()
+        if event_id in self.busy_elsewhere or event_id in self.locked:
+            return False
+        self.locked.add(event_id)
+        return True
+
+    def unlock(self, event_id):
+        self.locked.discard(event_id)
 
     def is_processed(self, event_id):
         self._check()

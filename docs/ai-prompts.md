@@ -333,3 +333,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude
 - Prompt : relecture de la #66 (proxy nginx de la page web) : « vérifie que l'Ingress HTTPS transmet bien chaque préfixe au bon service ».
 - Utilisation : test sans jeton (401 = route existante, 404 = absente) qui a révélé le 404 sur /api/students ; middleware stripPrefix, Ingress séparé, page web sur / ; docs/t26-ingress-tls.md section 5.
+
+## Sprint 08 — T39 · Idempotence des consommateurs Kafka (D)
+- Date : 2026-12-08
+- Outil : Claude
+- Prompt : « Commence ma T39 du Sprint 08 par ce qui ne demande pas le cluster : vérifier, service par service, que chaque consommateur a son groupe, commite l'offset après le traitement et ignore un message reçu deux fois, l'un après l'autre ou en même temps sur deux pods. »
+- Utilisation : docs/t39-kafka-resilience.md (tableau des 5 consommateurs, limites assumées) ; notification-service : verrou pg_try_advisory_lock sur l'event_id pour qu'un même message ne parte pas en double avec 2 réplicas, 2 tests (55 au total) et vérification sur un vrai PostgreSQL. Puis, sur la demande « écris le test de rafale de 200 photos » : scripts/kafka/t39_rafale.py (publication, mesure du lag des groupes, comptage par photo_id, CSV, mode --simulate pour le Kafka local), répété en local : 200/200, 0 perdue.

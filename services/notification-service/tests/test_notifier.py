@@ -1,6 +1,7 @@
 """T29 : traitement des messages Kafka et envoi des e-mails."""
 
 import filecmp
+import json
 import pathlib
 
 import pytest
@@ -45,6 +46,33 @@ def test_rejeu_apres_crash_avant_processed_events_pas_de_second_email(notifier, 
     repo.processed.clear()  # crash simulé : e-mail parti mais message pas encore noté comme traité
     assert notifier.handle("attendance.generated", msg) == "duplicate"
     assert len(mailer.sent) == 1
+
+
+def test_meme_message_traite_par_un_autre_pod_pas_de_second_email(notifier, repo, mailer):
+    """T39 : 2 réplicas, rééquilibrage Kafka, le même message arrive aux deux pods en même temps."""
+    msg = event("attendance.generated", generated())
+    event_id = json.loads(msg)["event_id"]
+    repo.busy_elsewhere.add(event_id)  # l'autre pod a le verrou et envoie l'e-mail
+    with pytest.raises(TransientError):  # → offset non commité, message relu plus tard
+        notifier.handle("attendance.generated", msg)
+    assert mailer.sent == [] and repo.rows == {}
+    # L'autre pod a fini : au nouvel essai, le message est déjà traité
+    repo.busy_elsewhere.clear()
+    repo.processed.add(event_id)
+    assert notifier.handle("attendance.generated", msg) == "duplicate"
+    assert mailer.sent == []
+
+
+def test_verrou_libere_meme_en_cas_d_erreur(notifier, repo, monkeypatch):
+    msg = event("attendance.generated", generated())
+
+    def panne(*args):
+        raise ConnectionError("PostgreSQL perdu pendant le traitement")
+
+    monkeypatch.setattr(repo, "claim", panne)
+    with pytest.raises(TransientError):
+        notifier.handle("attendance.generated", msg)
+    assert repo.locked == set()  # le message pourra être retraité par ce pod ou un autre
 
 
 def test_html_echappe_les_parametres(notifier, mailer):
