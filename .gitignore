@@ -39,3 +39,7 @@ Thumbs.db
 data/
 # Modele de configuration (sans secret) : versionne
 !.env.example
+
+# T35 : exports de présence (noms des étudiants), jamais versionnés
+docs/captures/**/t35-*.csv
+docs/captures/**/t35-*.xlsx
