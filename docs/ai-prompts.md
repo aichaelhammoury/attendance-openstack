@@ -339,3 +339,10 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude
 - Prompt : « Commence ma T39 du Sprint 08 par ce qui ne demande pas le cluster : vérifier, service par service, que chaque consommateur a son groupe, commite l'offset après le traitement et ignore un message reçu deux fois, l'un après l'autre ou en même temps sur deux pods. »
 - Utilisation : docs/t39-kafka-resilience.md (tableau des 5 consommateurs, limites assumées) ; notification-service : verrou pg_try_advisory_lock sur l'event_id pour qu'un même message ne parte pas en double avec 2 réplicas, 2 tests (55 au total) et vérification sur un vrai PostgreSQL. Puis, sur la demande « écris le test de rafale de 200 photos » : scripts/kafka/t39_rafale.py (publication, mesure du lag des groupes, comptage par photo_id, CSV, mode --simulate pour le Kafka local), répété en local : 200/200, 0 perdue.
+
+## Sprint 08 — T40 · Tests de charge (E)
+- Date : 2026-12-08
+- Outil : Claude Code
+- Prompt : « voir le guide de sprint 8 alors commencer svp, je pense que j'ai terminé le sprint 7 » (énoncé du Sprint 08 collé).
+- Utilisation : tests/load/t40_upload.js (k6 : scénarios fumee, montee 1→20 enseignants, rafale de 200 photos ; seuils de réussite), tests/load/t40_metrics.py (relevé en lecture seule des pods de reconnaissance, du CPU du HPA et du lag Kafka), tests/load/t40_graphs.py (graphiques PNG pour le rapport), 7 tests sans cluster dans le job CI charge-outils, docs/t40-tests-de-charge.md. Graphiques vérifiés sur des données fictives ; essais réels à faire sur le cluster après T38 (C) et T39 (D).
+- Suite (8 déc.) : relecture de la #71 par D collée (« limite de 5 connexions par minute et par IP ; module de test au lieu de LN04 »). Claude a vérifié la limite dans auth-service (chaque tentative compte, avant Keystone), déplacé la connexion dans setup() avec un jeton partagé et un arrêt propre à 14 min ou au premier 401, et remplacé LN04 par un module de test dans docs/t40-tests-de-charge.md.
