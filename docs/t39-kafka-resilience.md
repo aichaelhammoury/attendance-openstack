@@ -98,7 +98,8 @@ Contrôles faits :
 - `--simulate` vers l'adresse du cluster → refusé.
 
 ### Sur le cluster (à faire, avec A et C)
-1. Créer **10 séances de test** sur LN04-TEST (page web ou API) : pas les séances de la démo. Mettre leurs UUID dans `seances.txt`.
+1. Créer **10 séances dédiées au test**, sur un module de test, **pas sur LN04-TEST**. Utiliser la page web ou l'API, puis mettre leurs UUID dans `seances.txt`.
+   Le script écrit directement dans Kafka, sans passer par les contrôles de l'API. Or le storage-worker accepte une photo dès que la séance existe, **même si elle est terminée** (remarque de B). Sur une séance de la démo, les 200 photos s'ajouteraient à sa liste.
 2. Depuis un pod du namespace `kafka`, comme pour le test T28 :
    ```sh
    KAFKA_BOOTSTRAP=attendance-kafka-bootstrap.kafka.svc:9092 python scripts/kafka/t39_rafale.py run \

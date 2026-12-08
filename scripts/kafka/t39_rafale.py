@@ -18,7 +18,8 @@ Code de sortie : 0 si aucune photo n'est perdue et que les files se sont vidées
     # Répétition sur le Kafka local (docker compose), avec une fausse chaîne de services :
     python scripts/kafka/t39_rafale.py run --simulate --count 200 --csv t39-local.csv
 
-Les séances doivent exister (le storage-worker ignore une séance inconnue). Le message est rangé dans
+Utiliser des séances DÉDIÉES au test (module de test) : le storage-worker accepte une photo dès que
+la séance existe, même terminée, et le script ne passe pas par les contrôles de l'API. Le message est rangé dans
 une partition d'après sa séance : avec une seule séance, une seule partition et un seul pod de
 reconnaissance travaillent. Il faut donc au moins 6 séances pour occuper les 6 partitions de photo.stored.
 """
