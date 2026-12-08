@@ -5,7 +5,7 @@ Objectifs du guide :
 2. un groupe de consommateurs par service, livraison « au moins une fois » avec traitement idempotent ;
 3. test de rafale : 200 photos d'un coup, aucune perdue, la file se vide.
 
-Ce document traite le **point 2**. Les points 1 et 3 suivent dans d'autres PR.
+Ce document traite les **points 2 et 3**. Le point 1 (3 brokers) se fera avec A, parce qu'il demande de la RAM sur le cluster.
 
 ## Point 2 : audit des consommateurs (08/12/2026)
 
