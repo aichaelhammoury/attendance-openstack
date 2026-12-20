@@ -1,0 +1,5 @@
+# T36 (Sprint 08, A) — haute disponibilité : budgets de perturbation (PodDisruptionBudget).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - pdb.yaml

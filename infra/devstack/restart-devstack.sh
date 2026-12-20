@@ -181,11 +181,28 @@ else
     # Vraie IP de WSL sur l'interface de sortie (celle que Windows joint), pas HOST_IP : si WSL a changé
     # d'IP, HOST_IP n'est qu'un alias interne que le portproxy de Windows ne peut pas atteindre.
     WSL_IP=$(ip -4 -o addr show "$OUT_IF" | awk '{print $4}' | cut -d/ -f1 | head -1)
-    target=$(netsh.exe interface portproxy show all 2>/dev/null | tr -d '\r' \
-      | awk -v ip="$TAILSCALE_IP" '$1 == ip && $2 == "6443" { print $3 }')
-    if [ -z "$target" ]; then ok "pas de portproxy 6443 sur $TAILSCALE_IP : étape ignorée"
-    elif [ "$target" = "$WSL_IP" ]; then ok "portproxy $TAILSCALE_IP:6443 -> $WSL_IP"
-    else bad "portproxy vers $target mais WSL a l'IP $WSL_IP : mettre à jour (PowerShell admin, docs/t16-k3s.md)"; fi
+    rules=$(netsh.exe interface portproxy show all 2>/dev/null | tr -d '\r')
+    listening=$(netstat.exe -ano 2>/dev/null | tr -d '\r' | awk '$1 == "TCP" && $4 == "LISTENING" { print $2 }')
+    stale=""
+    for port in 80 8080 6443; do   # Horizon (T06), page de démo, API Kubernetes (T16)
+      target=$(awk -v ip="$TAILSCALE_IP" -v p="$port" '$1 == ip && $2 == p { print $3 }' <<<"$rules")
+      if [ -z "$target" ]; then
+        ok "pas de portproxy $port sur $TAILSCALE_IP : étape ignorée"
+      elif [ "$target" != "$WSL_IP" ]; then
+        bad "portproxy $port vers $target mais WSL a l'IP $WSL_IP"; stale=1
+      elif ! grep -qx "$TAILSCALE_IP:$port" <<<"$listening"; then
+        # Cas vu le 20 déc. : le service « Assistance IP » démarre avant que Tailscale ait son adresse ;
+        # la règle existe mais n'écoute pas, et rien ne répond depuis le réseau Tailscale.
+        bad "portproxy $TAILSCALE_IP:$port -> $WSL_IP : règle présente mais N'ÉCOUTE PAS"; stale=1
+      else
+        ok "portproxy $TAILSCALE_IP:$port -> $WSL_IP (écoute)"
+      fi
+    done
+    if [ -n "$stale" ]; then
+      echo "       Réparer dans PowerShell ADMINISTRATEUR (supprimer puis recréer les règles) :"
+      echo "       foreach (\$p in 80, 8080, 6443) { netsh interface portproxy delete v4tov4 listenaddress=$TAILSCALE_IP listenport=\$p;"
+      echo "         netsh interface portproxy add v4tov4 listenaddress=$TAILSCALE_IP listenport=\$p connectaddress=$WSL_IP connectport=\$p }"
+    fi
   fi
 fi
 

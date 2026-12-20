@@ -347,6 +347,12 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Utilisation : tests/load/t40_upload.js (k6 : scénarios fumee, montee 1→20 enseignants, rafale de 200 photos ; seuils de réussite), tests/load/t40_metrics.py (relevé en lecture seule des pods de reconnaissance, du CPU du HPA et du lag Kafka), tests/load/t40_graphs.py (graphiques PNG pour le rapport), 7 tests sans cluster dans le job CI charge-outils, docs/t40-tests-de-charge.md. Graphiques vérifiés sur des données fictives ; essais réels à faire sur le cluster après T38 (C) et T39 (D).
 - Suite (8 déc.) : relecture de la #71 par D collée (« limite de 5 connexions par minute et par IP ; module de test au lieu de LN04 »). Claude a vérifié la limite dans auth-service (chaque tentative compte, avant Keystone), déplacé la connexion dans setup() avec un jeton partagé et un arrêt propre à 14 min ou au premier 401, et remplacé LN04 par un module de test dans docs/t40-tests-de-charge.md.
 
+## T36 – Haute disponibilité (Sprint 08, A)
+- Date : 2026-12-20
+- Outil : Claude
+- Prompt : « On passe à T36 : au moins 2 réplicas pour chaque service critique sur des nœuds différents, répartition de charge, test de panne (supprimer un pod, arrêter une VM worker dans Nova), noter la limite du control-plane unique. » Puis : « fix all, make it all work in good conditions ».
+- Utilisation : inventaire du cluster (services à 1 pod, Traefik et CoreDNS à 1 pod), 2 réplicas + topologySpreadConstraints + anti-affinité + basculement en 30 s, PodDisruptionBudget (k8s/apps/base/ha), Traefik et CoreDNS à 2 pods (k8s/platform/traefik-ha.yaml, infra/k3s/t36-platform-ha.sh), test de panne (infra/k3s/t36-panne.sh), docs/t36-haute-disponibilite.md.
+
 ## Sprint 08 — T38 · Autoscaling de la reconnaissance (C)
 - Date : 2026-12-20
 - Outil : Claude (Claude Code)

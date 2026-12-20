@@ -8,6 +8,7 @@ Le service de reconnaissance (T28) passe automatiquement de **2 à 5 pods** selo
 | --- | --- |
 | `k8s/apps/base/face-recognition-service/hpa.yaml` | HPA `autoscaling/v2` : min 2 (haute disponibilité, T36), max 5, CPU 70 %. Montée de 2 pods par minute au plus, sans attente. Descente de 1 pod par minute après 2 min de calme. |
 | `k8s/apps/base/face-recognition-service/deployment.yaml` | La ligne `replicas` est retirée : c'est le HPA qui décide du nombre de pods. Sinon, Argo CD remettrait 1 pod à chaque synchronisation. Mémoire : request 640 Mi, limit 1 Gi (avant : 1 280 / 1 536 Mi). |
+| `k8s/apps/base/ha/pdb.yaml` (T36) | PodDisruptionBudget `minAvailable: 1` pour la reconnaissance : un `kubectl drain` n'arrête jamais les 2 pods à la fois. |
 | `services/face-recognition-service/app/recognition.py` | `limit_size()` ramène le plus grand côté de la photo à 2 560 px avant la détection, comme la page d'upload. |
 | `scripts/t38_memory.py` | Mesure du pic mémoire et du temps par photo, sur les 27 photos du dataset. |
 

@@ -1,0 +1,64 @@
+# T36 — Au moins 1 pod de chaque service reste disponible pendant une maintenance volontaire
+# (kubectl drain d'un nœud, mise à jour) : Kubernetes refuse d'en arrêter un si c'était le dernier.
+# face-recognition-service y est aussi depuis que son HPA (T38) garde au moins 2 pods.
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: auth-service
+  labels: {app.kubernetes.io/name: auth-service}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: auth-service}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: student-service
+  labels: {app.kubernetes.io/name: student-service}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: student-service}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: attendance-service
+  labels: {app.kubernetes.io/name: attendance-service}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: attendance-service}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+  labels: {app.kubernetes.io/name: web}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: web}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: storage-worker
+  labels: {app.kubernetes.io/name: storage-worker}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: storage-worker}
+---
+# T38 : le HPA garde 2 pods au minimum ; un drain en arrête un, l'autre continue à lire photo.stored.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: face-recognition-service
+  labels: {app.kubernetes.io/name: face-recognition-service}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: face-recognition-service}
