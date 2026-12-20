@@ -30,6 +30,10 @@ spec:
       backoff: {duration: 10s, factor: 2, maxDuration: 3m}
   # Les Secrets créés à la main ne sont pas dans Git : Argo CD ne les suit pas et ne les supprime pas.
   ignoreDifferences:
+    # Seul face-recognition-service a un autoscaling (HPA, T38) : Argo CD ne touche pas à son nombre de pods.
+    # T36 : l'exception était posée sur TOUS les Deployments, et le « replicas: 2 » de Git n'était jamais
+    # appliqué aux services existants (student, attendance, web, storage-worker restaient à 1 pod).
     - group: apps
       kind: Deployment
-      jsonPointers: [/spec/replicas]   # l'autoscaling de C (Sprint 07) pilote le nombre de réplicas
+      name: face-recognition-service
+      jsonPointers: [/spec/replicas]
