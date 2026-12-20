@@ -352,3 +352,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude
 - Prompt : « On passe à T36 : au moins 2 réplicas pour chaque service critique sur des nœuds différents, répartition de charge, test de panne (supprimer un pod, arrêter une VM worker dans Nova), noter la limite du control-plane unique. » Puis : « fix all, make it all work in good conditions ».
 - Utilisation : inventaire du cluster (services à 1 pod, Traefik et CoreDNS à 1 pod), 2 réplicas + topologySpreadConstraints + anti-affinité + basculement en 30 s, PodDisruptionBudget (k8s/apps/base/ha), Traefik et CoreDNS à 2 pods (k8s/platform/traefik-ha.yaml, infra/k3s/t36-platform-ha.sh), test de panne (infra/k3s/t36-panne.sh), docs/t36-haute-disponibilite.md.
+
+## Sprint 08 — T39 · `user-operator` Kafka en boucle (D)
+- Date : 2026-12-20
+- Outil : Claude (Claude Code)
+- Prompt : « commence le Sprint 8 » (pod `attendance-entity-operator` en CrashLoopBackOff constaté sur le cluster).
+- Utilisation : diagnostic en lecture seule (sonde liveness en échec, 76 redémarrages), vérification qu'aucun `KafkaUser` n'existe, retrait de `userOperator` dans k8s/kafka/10-kafka.yaml, section dans docs/t39-kafka-resilience.md. Validé avec `kubectl apply --dry-run=server`.

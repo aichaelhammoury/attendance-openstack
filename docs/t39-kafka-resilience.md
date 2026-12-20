@@ -107,3 +107,20 @@ Contrôles faits :
    ```
 3. Prévoir du temps : environ 15 s de reconnaissance par photo. Avec 1 pod, 200 photos prennent près d'une heure ; avec l'autoscaling de la T38 (jusqu'à 5 pods), une dizaine de minutes. Ce test est aussi le bon moment pour montrer l'autoscaling (`kubectl get hpa -w`).
 4. Les 200 photos (environ 600 Mo) sont effacées de Swift par la règle de conservation de la T31.
+
+## `user-operator` en boucle de redémarrage (20/12/2026)
+
+Constat sur le cluster : dans le pod `attendance-entity-operator`, le conteneur `user-operator` a redémarré 76 fois en 16 jours (4 fois pour `topic-operator`, dans le même pod).
+
+- **Cause directe** : la sonde liveness échoue (connexion refusée, puis HTTP 500), donc Kubernetes arrête le conteneur (code de sortie 0, pas de manque de mémoire signalé).
+- **Cause probable, non prouvée** : un démarrage Java trop lent avec 250m de CPU quand le cluster est chargé ou vient de redémarrer.
+- **Effet** : aucun sur les messages. Le broker et les 7 topics restent prêts. Mais le pod est souvent affiché en erreur, et il consomme de la RAM.
+
+Ce composant gère les ressources `KafkaUser`. Le projet n'en a aucune (ni dans le dépôt, ni sur le cluster). Il est donc **retiré** de `k8s/kafka/10-kafka.yaml` au lieu d'ajuster ses sondes. `topic-operator`, qui gère les topics, reste en place.
+
+Ces manifestes ne sont pas gérés par Argo CD. Après la fusion, les appliquer et vérifier :
+```sh
+kubectl apply -f k8s/kafka/10-kafka.yaml
+kubectl -n kafka get pods          # attendance-entity-operator : 1/1, sans redémarrage
+kubectl -n kafka get kafkatopic    # 7 topics READY=True
+```
