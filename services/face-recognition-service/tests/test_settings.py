@@ -66,3 +66,11 @@ def test_no_candidate_skips_database():
     db = Mock()
     assert recognition.nearest_student(db, np.ones(128, dtype=np.float32), []) is None
     db.execute.assert_not_called()
+
+
+def test_large_photo_is_reduced_to_2560_before_detection(monkeypatch):
+    seen = []
+    monkeypatch.setattr(recognition, "detect_faces", lambda image, *args: seen.append(image.shape) or [])
+    recognition.analyze_image(np.zeros((4032, 3024, 3), np.uint8), [], Mock(), 0.363, 20, 0.6)
+    recognition.analyze_image(np.zeros((1000, 800, 3), np.uint8), [], Mock(), 0.363, 20, 0.6)
+    assert seen == [(2560, 1920, 3), (1000, 800, 3)]  # proportions gardées, petite photo inchangée
