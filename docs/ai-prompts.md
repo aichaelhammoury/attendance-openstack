@@ -376,3 +376,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompt : mot de passe embedding_sync transmis par E, puis relance demandée.
 - Utilisation : relance de scripts/sync_reference_embeddings.py sur la base du cluster (port-forward), comparaison des 27 vecteurs avant/après et test des droits du rôle (lectures et écritures refusées hors périmètre). Résultat ajouté à docs/t18-embeddings.md.
+
+## Sprint 08 — T40 · Essais de charge sur le cluster (E)
+- Date : 2026-12-20
+- Outil : Claude (Claude Code)
+- Prompts : « prépare T40 », « lance T40 », « prépare la PR T40 ».
+- Utilisation : installation de k6, conversion des photos en JPEG 2560 px (hors dépôt), attente du retour au calme après la rafale T39, scénarios fumee et montee sur le module T39-TEST avec le relevé t40_metrics.py, graphiques t40_graphs.py, diagnostic des erreurs (redémarrages d'attendance-service par la sonde liveness, pods sur k8s-cp) et de la limite du tunnel ; résultats au §5 de docs/t40-tests-de-charge.md.
