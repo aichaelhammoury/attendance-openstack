@@ -1,0 +1,32 @@
+# T38 (Sprint 08) — Autoscaling de la reconnaissance : 1 à 5 pods, cible 70 % du CPU demandé (500m).
+# Métriques : metrics-server, inclus dans k3s. Au plus 5 pods, car photo.stored a 6 partitions
+# (k8s/kafka/20-topics.yaml) : au-delà, des pods n'auraient aucune partition à lire.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: face-recognition-service
+  labels: {app.kubernetes.io/name: face-recognition-service}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: face-recognition-service
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+  behavior:
+    scaleUp:
+      # Un nouveau pod met ~30 s à charger les modèles : monter vite, jusqu'à 2 pods par minute
+      stabilizationWindowSeconds: 0
+      policies:
+        - {type: Pods, value: 2, periodSeconds: 60}
+    scaleDown:
+      # Redescendre après 2 min de calme (5 min par défaut) : visible pendant la démo et les tests T40.
+      # Un pod arrêté finit sa photo et valide son offset (terminationGracePeriodSeconds: 30).
+      stabilizationWindowSeconds: 120
+      policies:
+        - {type: Pods, value: 1, periodSeconds: 60}
