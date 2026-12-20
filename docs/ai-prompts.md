@@ -376,3 +376,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompt : mot de passe embedding_sync transmis par E, puis relance demandée.
 - Utilisation : relance de scripts/sync_reference_embeddings.py sur la base du cluster (port-forward), comparaison des 27 vecteurs avant/après et test des droits du rôle (lectures et écritures refusées hors périmètre). Résultat ajouté à docs/t18-embeddings.md.
+
+## Sprint 08 — T39 · Rafale de 200 photos sur le cluster (D)
+- Date : 2026-12-20
+- Outil : Claude (Claude Code)
+- Prompt : « go » après les confirmations de A (tests de panne finis), B (module T39-TEST) et C (autoscaling actif).
+- Utilisation : création des 10 séances de test (D tape le mot de passe), lancement de scripts/kafka/t39_rafale.py depuis un pod temporaire du namespace kafka, relevé de l'autoscaling, résultats dans docs/t39-kafka-resilience.md et docs/captures/sprint08/. Pod supprimé après le test.
