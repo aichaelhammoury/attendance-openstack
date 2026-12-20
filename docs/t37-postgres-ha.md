@@ -38,6 +38,11 @@ Objectifs du guide :
 
 ## 3. Installation et copie des données
 
+**Quand :** après la démo et la vidéo du Sprint 07, car les services sont arrêtés pendant la copie (décidé avec E).
+
+**RAM à vérifier juste avant :** `kubectl top nodes`. Il faut environ 400 Mo libres, en plus de l'autoscaling de
+la reconnaissance (T38, jusqu'à 5 pods de 640 Mi) et des réplicas de la T36. Ne pas installer pendant un test de charge.
+
 ```bash
 # 1. Conteneur Swift (A) : terraform -chdir=infra/terraform/swift apply
 # 2. Opérateur (version figée)
@@ -145,3 +150,18 @@ Deux PostgreSQL 17.12 jetables. La cible imite CloudNativePG : `attendance` n'y 
 - **Perte maximale avec une sauvegarde : 24 h** (une par nuit). La bascule, elle, garde les écritures confirmées
   tant que le réplica suivait.
 - **RAM :** environ 256 Mo demandés en plus (2e instance), et 100 Mo pour l'opérateur.
+- **Compte Swift partagé :** la sauvegarde utilise `svc-storage`, comme le reste du stockage. Un compte dédié,
+  limité à `db-backups`, serait plus sûr.
+
+## 8. Données personnelles (pour l'AIPD, T41)
+
+Chaque sauvegarde contient **toute la base** : noms, e-mails, présences, consentements et **embeddings de visage**
+(données biométriques). Le réplica en contient aussi une copie, en continu.
+
+| Point | Mesure |
+| --- | --- |
+| Accès | `db-backups` est réservé à `svc-storage` |
+| Chiffrement | Contenu chiffré au repos par Swift (T31) |
+| Durée | Effacement automatique après 14 jours |
+| Étudiant supprimé de la base | Il reste dans les sauvegardes déjà faites, 14 jours au plus |
+| Restauration d'une sauvegarde | Elle fait revenir les personnes supprimées depuis : **refaire ces suppressions** avant de rouvrir les services |

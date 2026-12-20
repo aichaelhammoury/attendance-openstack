@@ -358,3 +358,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude Code
 - Prompt : « d'accord alors finis le sprint 8 » (T37 du guide : primaire + réplica CloudNativePG, sauvegarde quotidienne dans Swift, restauration et bascule).
 - Utilisation : k8s/postgres-ha (cluster à côté de l'ancienne base), CronJob postgres-backup et app/db_backup.py (Swift, SHA-256, expiration 14 jours), scripts de restauration et de test de bascule, composant Kustomize pour basculer les services, docs/t37-postgres-ha.md. Restauration et droits vérifiés sur deux PostgreSQL 17 jetables ; panne du primaire testée sur un mini-cluster kind (coupure 9,5 s, 0 écriture confirmée perdue) ; essais sur DevStack à faire.
+
+## Sprint 08 — T39 · `user-operator` Kafka en boucle (D)
+- Date : 2026-12-20
+- Outil : Claude (Claude Code)
+- Prompt : « commence le Sprint 8 » (pod `attendance-entity-operator` en CrashLoopBackOff constaté sur le cluster).
+- Utilisation : diagnostic en lecture seule (sonde liveness en échec, 76 redémarrages), vérification qu'aucun `KafkaUser` n'existe, retrait de `userOperator` dans k8s/kafka/10-kafka.yaml, section dans docs/t39-kafka-resilience.md. Validé avec `kubectl apply --dry-run=server`.
