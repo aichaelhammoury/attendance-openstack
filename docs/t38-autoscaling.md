@@ -33,6 +33,16 @@ Le HPA calcule l'utilisation par rapport à la request CPU de 500m. Un pod qui t
 
 ## Vérification sur le cluster
 
+Avant le déploiement (20 déc. 2026, kubeconfig en lecture seule `user-c`) :
+
+| Point | Résultat |
+| --- | --- |
+| metrics-server | `Running` dans `kube-system`. `kubectl top pods` répond dans `attendance` et `kafka`. |
+| Partitions de `photo.stored` | 6 (`photo.stored-0` à `photo.stored-5` dans les journaux du broker). |
+| Pod de reconnaissance au repos | 19m CPU, 127 Mi de mémoire (modèles chargés). |
+| HPA | Absent : il arrive avec cette PR. |
+
+
 À faire après le déploiement par Argo CD, avec un kubeconfig en lecture seule :
 
 ```powershell
