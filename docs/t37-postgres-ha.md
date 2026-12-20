@@ -6,7 +6,8 @@ Objectifs du guide :
 3. restauration et bascule (failover) testées, avec les étapes écrites.
 
 > **État (20/12/2026)** : réplication, copie des données, panne du primaire et bascule des services réussies sur
-> un mini-cluster Kubernetes (§5). Restent à faire sur DevStack : l'envoi réel dans Swift et l'installation (§6).
+> un mini-cluster Kubernetes (§5). Sur DevStack, la sauvegarde réelle dans Swift est prouvée (§6) ; l'installation
+> du cluster `postgres-ha` est prévue après la démo du Sprint 07.
 
 ## 1. Choix
 
@@ -134,12 +135,13 @@ Deux PostgreSQL 17.12 jetables. La cible imite CloudNativePG : `attendance` n'y 
 | Tests Python de storage-worker, dont `db_backup` | 57 OK |
 | Rendu Kustomize, avec et sans bascule | OK ; la bascule ne change que 3 valeurs |
 
-## 6. Résultats sur le cluster (à remplir)
+## 6. Résultats sur le cluster
 
 | Test | Résultat |
 | --- | --- |
-| 2 instances prêtes sur 2 workers | |
-| Sauvegarde dans `db-backups`, restauration, comptes identiques | |
+| Sauvegarde réelle dans `db-backups` (20/12/2026, lancée par A) | ✅ Job `postgres-backup` lancé à la main : `attendance-20261220T202315Z.dump`, 732 Ko, expiration après 14 jours |
+| 2 instances prêtes sur 2 workers | à faire après la démo |
+| Restauration de cette sauvegarde dans `postgres-ha`, comptes identiques | à faire à l'installation (§3, étape 4) |
 | Bascule : durée de la coupure, écritures perdues | |
 | T35 après la bascule des services | |
 
