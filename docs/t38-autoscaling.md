@@ -81,6 +81,21 @@ D a envoyé 200 photos d'un coup à 19:25, toutes stockées dans Swift. Le relev
 - **Photos de la rafale (T31).** Elles ne sont pas effacées tout de suite. Le storage-worker pose `X-Delete-After` à 30 jours sur chaque objet : d'ici là, les 200 photos occupent environ 170 Mo dans `class-photos`. Leurs lignes restent en base, dans les séances du module T39-TEST.
 - Le HPA a placé 2 pods sur `k8s-cp`, qui accueille aussi PostgreSQL et l'API Kubernetes. Pendant la rafale, l'API a parfois mis plus de 20 s à répondre. Ce point est à suivre avec T36.
 
+### Résultat : test de charge k6 T40 du 20 déc. 2026
+
+E a lancé le scénario k6 de T40 juste après la rafale. Le relevé commence à 19:49, alors que les pods étaient déjà montés. La montée est connue par les événements du HPA : 2 → 4 vers 19:38, puis 4 → 5 vers 19:39. Le relevé complet est dans `docs/captures/sprint08/t38-k6-t40.txt`.
+
+| Heure | CPU du HPA (cible 70 %) | Pods | Pods occupés (> 500m) |
+| --- | --- | --- | --- |
+| 19:49–19:51 | 153 à 155 % | 5 | **4** |
+| 19:52–19:56 | 79 % | 5 | 2 |
+| 19:57–19:58 | 21 % puis 2 % | 5 | 0 |
+| 19:58–20:00 | 2 à 7 % | 5 → 4 → 3 → **2** | 0 |
+
+- Avec plusieurs enseignants, donc plusieurs séances, **4 pods sur 5 ont travaillé en même temps**, contre 3 pendant la rafale. Cela confirme que le parallélisme suit le nombre de séances, c'est-à-dire de clés Kafka.
+- **Mémoire maximale : 581 Mi**, toujours sous la request de 640 Mi. Aucun redémarrage, aucun OOMKill, aucun pod en `Pending`.
+- Retour à 2 pods à 20:00, 2 min après la fin de la charge, comme prévu par `scaleDown`.
+
 ## Limites
 
 - Le CPU ne reflète la file d'attente qu'indirectement. Le bonus **KEDA** ferait monter les pods selon le lag de `photo.stored`. Il n'est pas installé, pour garder la mémoire des workers libre.

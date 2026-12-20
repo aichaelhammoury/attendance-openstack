@@ -1,0 +1,28 @@
+# T38 — test de charge k6 T40 du 20 déc. 2026 (E), relevé en lecture seule toutes les 30 s à partir de 19:49
+# heure | cible CPU du HPA, réplicas | état des pods (redémarrages) | pod:CPU/mémoire (kubectl top)
+19:49:34 | cpu: 153%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:953m/505Mi c4ppx:946m/518Mi m46jv:970m/449Mi mbrxp:947m/449Mi t5wp8:26m/447Mi 
+19:50:13 | cpu: 155%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:959m/449Mi c4ppx:974m/517Mi m46jv:979m/525Mi mbrxp:954m/505Mi t5wp8:23m/448Mi 
+19:50:50 | cpu: 154%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:958m/449Mi c4ppx:974m/517Mi m46jv:970m/505Mi mbrxp:943m/448Mi t5wp8:18m/447Mi 
+19:51:27 | cpu: 131%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:967m/449Mi c4ppx:368m/460Mi m46jv:970m/449Mi mbrxp:585m/448Mi t5wp8:18m/447Mi 
+19:52:05 | cpu: 79%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:969m/449Mi c4ppx:18m/460Mi m46jv:966m/581Mi mbrxp:17m/448Mi t5wp8:14m/447Mi 
+19:52:41 | cpu: 79%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:965m/581Mi c4ppx:18m/460Mi m46jv:974m/487Mi mbrxp:17m/448Mi t5wp8:16m/447Mi 
+19:53:18 | cpu: 79%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:968m/505Mi c4ppx:19m/460Mi m46jv:981m/505Mi mbrxp:13m/448Mi t5wp8:16m/447Mi 
+19:53:55 | cpu: 79%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:957m/449Mi c4ppx:16m/460Mi m46jv:974m/505Mi mbrxp:17m/448Mi t5wp8:16m/447Mi 
+19:54:30 | cpu: 79%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:960m/505Mi c4ppx:18m/460Mi m46jv:982m/449Mi mbrxp:19m/448Mi t5wp8:15m/447Mi 
+19:55:07 | cpu: 79%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:962m/449Mi c4ppx:16m/460Mi m46jv:978m/449Mi mbrxp:15m/448Mi t5wp8:17m/447Mi 
+19:55:42 | cpu: 79%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:964m/505Mi c4ppx:19m/460Mi m46jv:969m/581Mi mbrxp:16m/448Mi t5wp8:13m/447Mi 
+19:56:19 | cpu: 70%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:962m/506Mi c4ppx:18m/460Mi m46jv:751m/449Mi mbrxp:16m/448Mi t5wp8:18m/447Mi 
+19:56:54 | cpu: 40%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:965m/551Mi c4ppx:17m/460Mi m46jv:16m/449Mi mbrxp:14m/448Mi t5wp8:15m/447Mi 
+19:57:32 | cpu: 21%/70% 5 | Running(0) Running(0) Running(0) Running(0) Running(0) | 9knqk:473m/449Mi c4ppx:19m/460Mi m46jv:19m/449Mi mbrxp:16m/448Mi t5wp8:17m/447Mi 
+19:58:08 | cpu: 2%/70% 5 | Running(0) Terminating(0) Running(0) Running(0) Running(0) | 9knqk:16m/449Mi c4ppx:17m/460Mi m46jv:17m/449Mi mbrxp:14m/448Mi t5wp8:14m/447Mi 
+19:58:45 | cpu: 7%/70% 4 | Running(0) Running(0) Running(0) Running(0) | 9knqk:51m/449Mi m46jv:31m/449Mi mbrxp:33m/448Mi t5wp8:38m/447Mi 
+19:59:21 | cpu: 3%/70% 4 | Running(0) Running(0) Running(0) | m46jv:17m/449Mi mbrxp:17m/448Mi t5wp8:21m/447Mi 
+19:59:57 | cpu: 3%/70% 3 | Running(0) Running(0) Running(0) | m46jv:17m/449Mi mbrxp:16m/448Mi t5wp8:16m/447Mi 
+20:00:31 | cpu: 2%/70% 2 | Running(0) Running(0) | m46jv:15m/449Mi mbrxp:13m/448Mi 
+retour à 2 pods à 20:00:31
+43m         Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 2; reason: Current number of replicas below Spec.MinReplicas
+22m         Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 4; reason: cpu resource utilization (percentage of request) above target
+21m         Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 5; reason: cpu resource utilization (percentage of request) above target
+2m28s       Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 4; reason: All metrics below target
+86s         Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 3; reason: All metrics below target
+26s         Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 2; reason: All metrics below target
