@@ -14,6 +14,18 @@ from .face_features import decode_image, normalize
 
 SERVICE = "face-recognition-service"
 MODEL_VERSION = "yunet-2023mar+sface-2021dec"
+# T38 : comme la page d'upload (services/web/src/upload/compress.ts), le plus grand côté est ramené à
+# 2560 px avant l'analyse. Pic mémoire ~520 Mio au lieu de ~1,1 Gio pour un PNG 3024 × 4032, aucune
+# présence perdue sur les 5 séances (T33), et la mémoire du pod reste bornée quelle que soit la photo.
+MAX_SIDE = 2560
+
+
+def limit_size(image, max_side=MAX_SIDE):
+    scale = max_side / max(image.shape[:2])
+    if scale >= 1:
+        return image
+    size = (round(image.shape[1] * scale), round(image.shape[0] * scale))
+    return cv2.resize(image, size, interpolation=cv2.INTER_AREA)
 
 
 def parse_event(event):
@@ -64,7 +76,7 @@ def nearest_student(db, vector, candidates):
 
 
 def analyze_image(image, candidates, db, threshold, min_size, detection_threshold):
-    faces = detect_faces(image, min_size, detection_threshold)
+    faces = detect_faces(limit_size(image), min_size, detection_threshold)
     if not faces:
         return 0, [], 0
     recognizer = load_detection_models()[1]

@@ -1,24 +1,27 @@
 # T30 (Sprint 06) — Service de reconnaissance (T28) : photo.stored -> Swift -> YuNet + SFace -> pgvector
 # -> faces.recognized. Sans état : modèles dans l'image, aucune image conservée sur le pod.
 #
-# Ressources fixées d'après les mesures de T08 (docs/t08-benchmark.md) :
-#   - pic RAM du processus : 1 107 Mio (LN03, 27 références) et 1 134 Mio (LN01, photo 3 024 × 4 032)
-#     -> request 1 280 Mi (pic + ~12 %), limit 1 536 Mi (marge pour une grande photo, OOMKill au-delà) ;
-#   - 1 thread CPU, 2,3 à 3,9 s par photo -> request 500m, limit 1 (un cœur, OMP_NUM_THREADS=1).
-# Budget : chaque nœud worker a 4 Go ; un pod de reconnaissance par nœud tient avec Kafka et les API.
-# photo.stored a 6 partitions : jusqu'à 5 réplicas utiles (autoscaling de C, Sprint 07).
+# Ressources (T38, scripts/t38_memory.py) : le worker ramène chaque photo à 2560 px avant l'analyse,
+# comme la page d'upload. Pic mémoire du processus : 563 Mio pour un PNG 3 024 × 4 032, 522 Mio pour
+# le JPEG envoyé par la page (1 123 Mio avant T38, mesure T08).
+#   -> request 640 Mi (pic + ~15 %), limit 1 Gi (marge, OOMKill au-delà) ;
+#   - 1 thread CPU, 1,4 s (JPEG) à 2,9 s (PNG) par photo -> request 500m, limit 1 (OMP_NUM_THREADS=1).
+# Le HPA (hpa.yaml) calcule l'utilisation CPU par rapport à la request de 500m.
+# Budget : 5 pods × 640 Mi = 3,2 Gi répartis sur les deux workers de 4 Go (avant T38 : 1 280 Mi par pod).
+# photo.stored a 6 partitions : jusqu'à 5 réplicas utiles.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: face-recognition-service
   labels: {app.kubernetes.io/name: face-recognition-service, app.kubernetes.io/component: worker}
 spec:
-  replicas: 1
+  # Pas de « replicas » : c'est le HPA (T38) qui fixe le nombre de pods. Sinon Argo CD le remettrait
+  # à 1 à chaque synchronisation.
   revisionHistoryLimit: 5          # versions gardées pour le retour arrière (kubectl rollout undo)
   progressDeadlineSeconds: 300     # au-delà, le déploiement est marqué en échec (Argo CD : Degraded)
   strategy:
     type: RollingUpdate
-    # maxSurge 0 : pas de 2e pod de 1,5 Gi pendant la mise à jour (budget RAM des nœuds)
+    # maxSurge 0 : pas de pod supplémentaire pendant la mise à jour (budget RAM des nœuds)
     rollingUpdate: {maxUnavailable: 1, maxSurge: 0}
   selector:
     matchLabels: {app.kubernetes.io/name: face-recognition-service}
@@ -71,8 +74,8 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: ["ALL"]}
           resources:
-            requests: {cpu: 500m, memory: 1280Mi}
-            limits: {cpu: "1", memory: 1536Mi}
+            requests: {cpu: 500m, memory: 640Mi}
+            limits: {cpu: "1", memory: 1Gi}
           # Chargement des modèles au démarrage : jusqu'à 2 min
           startupProbe:
             httpGet: {path: /health/live, port: http}

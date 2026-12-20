@@ -39,7 +39,9 @@ class RecognitionTests(unittest.TestCase):
             patch.object(recognition, "load_detection_models", return_value=(None, model)),
             patch.object(recognition, "nearest_student", near),
         ):
-            assert recognition.analyze_image(None, [student], None, 0.5, 20, 0.6) == (
+            assert recognition.analyze_image(
+                np.zeros((10, 10, 3), np.uint8), [student], None, 0.5, 20, 0.6
+            ) == (
                 3,
                 [{"student_id": str(student), "score": 0.9}],
                 1,
