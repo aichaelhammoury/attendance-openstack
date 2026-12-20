@@ -78,6 +78,7 @@ D a envoyé 200 photos d'un coup à 19:25, toutes stockées dans Swift. Le relev
 - **Mémoire réelle : 447 à 546 Mi par pod**, sous la request de 640 Mi et loin de la limite de 1 Gi. Cela confirme la mesure locale (522 Mio pour un JPEG). Avec l'ancienne request de 1 280 Mi, 5 pods n'auraient pas tenu.
 - **Un pod occupé utilise environ 970m de CPU**, soit un cœur (OMP_NUM_THREADS=1), c'est-à-dire près de 200 % de sa request.
 - **Seuls 3 pods sur 5 ont vraiment travaillé.** `photo.stored` a pour clé `session_id`, donc toutes les photos d'une séance vont dans la même partition, lue par un seul pod. Le parallélisme utile est limité par le nombre de séances traitées en même temps. C'est voulu, puisque l'ordre est garanti à l'intérieur d'une séance. Avec de nombreux enseignants en parallèle (T40), les 6 partitions se remplissent.
+- **Photos de la rafale (T31).** Elles ne sont pas effacées tout de suite. Le storage-worker pose `X-Delete-After` à 30 jours sur chaque objet : d'ici là, les 200 photos occupent environ 170 Mo dans `class-photos`. Leurs lignes restent en base, dans les séances du module T39-TEST.
 - Le HPA a placé 2 pods sur `k8s-cp`, qui accueille aussi PostgreSQL et l'API Kubernetes. Pendant la rafale, l'API a parfois mis plus de 20 s à répondre. Ce point est à suivre avec T36.
 
 ## Limites
