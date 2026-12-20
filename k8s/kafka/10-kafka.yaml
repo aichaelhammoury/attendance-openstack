@@ -66,7 +66,5 @@ spec:
       resources:
         requests: { memory: 128Mi, cpu: 50m }
         limits: { memory: 256Mi, cpu: 250m }
-    userOperator:
-      resources:
-        requests: { memory: 128Mi, cpu: 50m }
-        limits: { memory: 256Mi, cpu: 250m }
+    # Pas de userOperator (T39) : aucun KafkaUser dans le projet, et il redémarrait en boucle
+    # (76 fois en 16 jours, sonde liveness). À remettre si on ajoute des comptes Kafka.
