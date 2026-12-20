@@ -359,6 +359,12 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Prompt : « d'accord alors finis le sprint 8 » (T37 du guide : primaire + réplica CloudNativePG, sauvegarde quotidienne dans Swift, restauration et bascule).
 - Utilisation : k8s/postgres-ha (cluster à côté de l'ancienne base), CronJob postgres-backup et app/db_backup.py (Swift, SHA-256, expiration 14 jours), scripts de restauration et de test de bascule, composant Kustomize pour basculer les services, docs/t37-postgres-ha.md. Restauration et droits vérifiés sur deux PostgreSQL 17 jetables ; panne du primaire testée sur un mini-cluster kind (coupure 9,5 s, 0 écriture confirmée perdue) ; essais sur DevStack à faire.
 
+## Sprint 08 — T24 (correctif) · Envoi de photos non bloquant (D)
+- Date : 2026-12-20
+- Outil : Claude (Claude Code)
+- Prompt : résultat du test de charge T40 collé (pods attendance-service redémarrés par la sonde /health/live, 2 % d'erreurs 502/503), puis « go ».
+- Utilisation : upload_photo appelait PostgreSQL et Kafka dans la boucle asyncio ; appels déplacés dans des threads (10 envois simultanés par pod), /health/live en async, attente de l'accusé Kafka de chaque message. 5 tests dans services/attendance-service/tests/test_upload_concurrent.py.
+
 ## Sprint 08 — T39 · `user-operator` Kafka en boucle (D)
 - Date : 2026-12-20
 - Outil : Claude (Claude Code)
