@@ -353,6 +353,12 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Prompt : « On passe à T36 : au moins 2 réplicas pour chaque service critique sur des nœuds différents, répartition de charge, test de panne (supprimer un pod, arrêter une VM worker dans Nova), noter la limite du control-plane unique. » Puis : « fix all, make it all work in good conditions ».
 - Utilisation : inventaire du cluster (services à 1 pod, Traefik et CoreDNS à 1 pod), 2 réplicas + topologySpreadConstraints + anti-affinité + basculement en 30 s, PodDisruptionBudget (k8s/apps/base/ha), Traefik et CoreDNS à 2 pods (k8s/platform/traefik-ha.yaml, infra/k3s/t36-platform-ha.sh), test de panne (infra/k3s/t36-panne.sh), docs/t36-haute-disponibilite.md.
 
+## Sprint 08 — T37 · PostgreSQL haute disponibilité (B)
+- Date : 2026-12-20
+- Outil : Claude Code
+- Prompt : « d'accord alors finis le sprint 8 » (T37 du guide : primaire + réplica CloudNativePG, sauvegarde quotidienne dans Swift, restauration et bascule).
+- Utilisation : k8s/postgres-ha (cluster à côté de l'ancienne base), CronJob postgres-backup et app/db_backup.py (Swift, SHA-256, expiration 14 jours), scripts de restauration et de test de bascule, composant Kustomize pour basculer les services, docs/t37-postgres-ha.md. Restauration et droits vérifiés sur deux PostgreSQL 17 jetables ; panne du primaire testée sur un mini-cluster kind (coupure 9,5 s, 0 écriture confirmée perdue) ; essais sur DevStack à faire.
+
 ## Sprint 08 — T39 · `user-operator` Kafka en boucle (D)
 - Date : 2026-12-20
 - Outil : Claude (Claude Code)

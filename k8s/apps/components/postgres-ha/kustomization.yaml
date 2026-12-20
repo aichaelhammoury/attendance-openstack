@@ -1,0 +1,26 @@
+# T37 — Bascule des services vers postgres-ha. À activer dans overlays/gitops/kustomization.yaml :
+#   components:
+#     - ../../components/postgres-ha
+# SEULEMENT après la copie et la vérification des données (docs/t37-postgres-ha.md, étape 5).
+# Les services gardent la même adresse (postgres:5432) : aucun Secret ni DATABASE_URL à changer.
+# Retour arrière : retirer ces deux lignes (l'ancienne base est arrêtée, son volume est conservé).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+patches:
+  # Le Service suit toujours le primaire : CloudNativePG déplace le label instanceRole à chaque bascule
+  - target: {kind: Service, name: postgres}
+    patch: |-
+      - op: replace
+        path: /spec/selector
+        value:
+          cnpg.io/cluster: postgres-ha
+          cnpg.io/instanceRole: primary
+      - op: replace
+        path: /spec/ports/0/targetPort
+        value: 5432
+  - target: {kind: StatefulSet, name: postgres}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 0
