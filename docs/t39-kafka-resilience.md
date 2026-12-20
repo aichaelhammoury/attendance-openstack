@@ -5,7 +5,13 @@ Objectifs du guide :
 2. un groupe de consommateurs par service, livraison « au moins une fois » avec traitement idempotent ;
 3. test de rafale : 200 photos d'un coup, aucune perdue, la file se vide.
 
-Ce document traite les **points 2 et 3**. Le point 1 (3 brokers) se fera avec A, parce qu'il demande de la RAM sur le cluster.
+## Point 1 : un seul broker, limite assumée (décidé avec A le 20/12/2026)
+
+Le cluster garde **1 broker**, avec une réplication de 1 et `min.insync.replicas` à 1. C'est l'option prévue par le guide quand les ressources manquent.
+
+- **Raison** : 3 brokers demandent environ 3 Go de RAM en plus (estimation de la T36), ce que les nœuds de 4 Go ne permettent pas. Les 3 VM tournent aussi sur le même PC : 3 brokers ne protégeraient pas d'une panne de ce PC.
+- **Conséquence** : si le nœud du broker tombe, la chaîne photo s'arrête jusqu'à son retour. Les messages déjà écrits restent sur le disque de ce nœud (volume `local-path`) et les consommateurs reprennent à leur dernier offset commité. Si ce disque est perdu, les messages non traités le sont aussi.
+- **En production** : 3 brokers sur 3 machines, réplication 3, `min.insync.replicas` 2. Le cluster accepte alors la perte d'un broker sans perdre de message confirmé (producteurs en `acks=all`). Les topics existants devraient aussi être réassignés : ajouter des brokers ne réplique pas les partitions déjà créées.
 
 ## Point 2 : audit des consommateurs (08/12/2026)
 
