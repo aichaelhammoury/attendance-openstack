@@ -1,0 +1,26 @@
+# T36 (Sprint 08, A) — Traefik (l'Ingress de k3s) à 2 pods sur des nœuds différents.
+# Traefik est installé par k3s (HelmChart « traefik » dans kube-system) : on ne modifie pas son Deployment,
+# on ajoute des valeurs Helm que k3s fusionne aux siennes. Hors Argo CD (qui ne gère que « attendance »).
+#   bash infra/k3s/t36-platform-ha.sh        # applique ce fichier et passe CoreDNS à 2 pods
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+  labels: {attendance/owner: t36}
+spec:
+  valuesContent: |-
+    deployment:
+      replicas: 2
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: traefik
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1

@@ -7,7 +7,7 @@ metadata:
   labels: {app.kubernetes.io/name: storage-worker, app.kubernetes.io/component: worker}
 spec:
   # photo.uploaded a 3 partitions : au plus 3 réplicas utiles dans le groupe de consommateurs.
-  replicas: 1
+  replicas: 2                  # T36 : haute disponibilité (consommateurs idempotents, 3 partitions)
   revisionHistoryLimit: 3
   strategy:
     type: RollingUpdate
@@ -27,6 +27,25 @@ spec:
         runAsGroup: 10001
         fsGroup: 10001
         seccompProfile: {type: RuntimeDefault}
+      # T36 : réplicas sur des nœuds différents (« preferred » : 3 nœuds, dont 2 workers)
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app.kubernetes.io/name: storage-worker}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/name: storage-worker}
+      # T36 : pod d'un nœud injoignable recréé ailleurs après 30 s (300 s par défaut)
+      tolerations:
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
       containers:
         - name: storage-worker
           image: ghcr.io/aichaelhammoury/attendance-storage-worker:latest
