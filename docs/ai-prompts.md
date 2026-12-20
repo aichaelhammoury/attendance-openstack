@@ -388,3 +388,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompt : « go » après les confirmations de A (tests de panne finis), B (module T39-TEST) et C (autoscaling actif).
 - Utilisation : création des 10 séances de test (D tape le mot de passe), lancement de scripts/kafka/t39_rafale.py depuis un pod temporaire du namespace kafka, relevé de l'autoscaling, résultats dans docs/t39-kafka-resilience.md et docs/captures/sprint08/. Pod supprimé après le test.
+
+## Sprint 09 — T41 · Chiffrement en transit entre les VM (A)
+- Date : 2026-12-20
+- Outil : Claude (Claude Code)
+- Prompt : « on passe à next » (Sprint 09, T41), puis accord pour `apply` après le `check`.
+- Utilisation : inventaire des flux (HTTPS T26, VXLAN en clair entre VM, Keystone/Swift en HTTP), script infra/k3s/t41-wireguard.sh (check, apply, verify, rollback) qui passe flannel en `wireguard-native`, vérification des prérequis (module noyau, service k3s, groupe k8s-internal), preuve par capture tcpdump (UDP 51820 seulement, plus de VXLAN 8472), docs/t41-chiffrement-transit.md.

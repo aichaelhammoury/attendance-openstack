@@ -1,0 +1,40 @@
+
+== Avant (20:36:50 UTC) ==
+NOEUD          ETAT   MODE
+k8s-cp         True   vxlan
+k8s-worker-0   True   vxlan
+k8s-worker-1   True   vxlan
+  /api/auth/me                 401
+  /api/students/modules        401
+  /api/attendance/sessions     401
+  /                            200
+
+== Serveur k8s-cp : flannel-backend: wireguard-native (20:36:50 UTC) ==
+
+== Agent 10.0.0.51 : redémarrage (20:37:26 UTC) ==
+
+== Agent 10.0.0.195 : redémarrage (20:37:36 UTC) ==
+
+== Attente des nœuds (20:37:44 UTC) ==
+  3 nœuds Ready
+
+== Interfaces réseau (flannel-wg attendue) (20:37:44 UTC) ==
+-- k8s-cp
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+-- worker 10.0.0.51
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+-- worker 10.0.0.195
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+
+== Après (20:37:46 UTC) ==
+NOEUD          ETAT   MODE
+k8s-cp         True   wireguard
+k8s-worker-0   True   wireguard
+k8s-worker-1   True   wireguard
+  /api/auth/me                 401
+  /api/students/modules        401
+  /api/attendance/sessions     401
+  /                            200

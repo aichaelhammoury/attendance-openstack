@@ -1,0 +1,20 @@
+
+== Mode de chaque nœud (wireguard-native attendu) (20:38:19 UTC) ==
+NOEUD          ETAT   MODE
+k8s-cp         True   wireguard
+k8s-worker-0   True   wireguard
+k8s-worker-1   True   wireguard
+
+== Interfaces WireGuard (20:38:19 UTC) ==
+-- k8s-cp
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+-- worker 10.0.0.51
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+-- worker 10.0.0.195
+flannel-wg       UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+
+== Pods et application (20:38:21 UTC) ==
+  /api/auth/me                 401
+  /api/students/modules        401
+  /api/attendance/sessions     401
+  /                            200
