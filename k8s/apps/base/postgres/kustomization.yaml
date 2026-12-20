@@ -7,8 +7,15 @@ resources:
   - service.yaml
   - statefulset.yaml
   - db-migrate-job.yaml
+  - backup-cronjob.yaml       # T37 : sauvegarde quotidienne dans Swift
 
 configMapGenerator:
   - name: db-callbacks
     files:
       - afterMigrate__app_role.sql
+  - name: postgres-backup-scripts   # T37 : sauvegarde et restauration
+    files:
+      - scripts/dump.sh
+      - scripts/restore.sh
+      - scripts/counts.sql
+    options: {disableNameSuffixHash: true}   # nom fixe : lu aussi par infra/db/ha/t37-restore.sh

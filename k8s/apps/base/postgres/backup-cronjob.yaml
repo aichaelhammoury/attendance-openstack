@@ -1,0 +1,74 @@
+# T37 (Sprint 08, B) — Sauvegarde quotidienne de PostgreSQL dans le conteneur Swift db-backups.
+#   1. dump   : pg_dump dans un volume temporaire ;
+#   2. upload : envoi dans Swift avec svc-storage, expiration automatique après 14 jours (X-Delete-After).
+# Prérequis : conteneur db-backups (infra/terraform/swift) et Secret reference-janitor-secrets (T31).
+#   kubectl -n attendance create job --from=cronjob/postgres-backup backup-manuel   # lancement immédiat
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  labels: {app.kubernetes.io/name: postgres-backup, app.kubernetes.io/component: database}
+spec:
+  schedule: "30 2 * * *"            # 2 h 30 UTC, quand personne n'utilise l'application
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 43200    # cluster éteint la nuit : rattrapage jusqu'à 12 h après
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      ttlSecondsAfterFinished: 172800
+      template:
+        metadata:
+          labels: {app.kubernetes.io/name: postgres-backup, app.kubernetes.io/component: database}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          initContainers:
+            - name: dump
+              image: pgvector/pgvector:0.8.7-pg17   # déjà sur les nœuds ; contient pg_dump 17
+              imagePullPolicy: IfNotPresent
+              command: ["bash", "/scripts/dump.sh"]
+              env:
+                - {name: PGHOST, value: postgres}   # suit la bascule vers postgres-ha
+                - {name: PGDATABASE, value: attendance}
+                - {name: PGUSER, value: attendance} # propriétaire : seul rôle qui lit toutes les tables
+                - name: PGPASSWORD
+                  valueFrom: {secretKeyRef: {name: postgres-secrets, key: POSTGRES_PASSWORD}}
+              volumeMounts:
+                - {name: backup, mountPath: /backup}
+                - {name: scripts, mountPath: /scripts, readOnly: true}
+              securityContext: &restricted
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+              resources: &small
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 500m, memory: 256Mi}
+          containers:
+            - name: upload
+              image: ghcr.io/aichaelhammoury/attendance-storage-worker:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "app.db_backup", "upload", "/backup/attendance.dump"]
+              env:
+                - {name: RETENTION_DAYS, value: "14"}
+                - name: OS_AUTH_URL
+                  valueFrom: {secretKeyRef: {name: reference-janitor-secrets, key: OS_AUTH_URL}}
+                - name: OS_PASSWORD
+                  valueFrom: {secretKeyRef: {name: reference-janitor-secrets, key: OS_PASSWORD}}
+              volumeMounts:
+                - {name: backup, mountPath: /backup, readOnly: true}
+              securityContext: *restricted
+              resources: *small
+          volumes:
+            - name: backup
+              emptyDir: {sizeLimit: 1Gi}
+            - name: scripts
+              configMap: {name: postgres-backup-scripts}

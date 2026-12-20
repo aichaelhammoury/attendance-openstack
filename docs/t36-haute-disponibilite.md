@@ -37,6 +37,12 @@ Choix :
   de 2 (`minReplicas: 2`) pour la haute disponibilité.
 - **Budget mémoire** : environ 0,6 Gi de plus sur tout le cluster ; usage réel des workers 22 à 30 % (20 déc.).
 
+**Correctif (20 déc.) — Argo CD et le nombre de réplicas.** L'application Argo CD (`k8s/argocd/apps/attendance.yaml`,
+T30) ignorait `/spec/replicas` pour **tous** les Deployments (`ignoreDifferences` + `RespectIgnoreDifferences`),
+pour laisser la main à l'autoscaling. Résultat : après la fusion de T36, Argo CD affichait `Synced` mais les services
+existants restaient à 1 pod. L'exception est maintenant limitée à `face-recognition-service`, le seul avec un HPA
+(T38). Ce fichier n'est pas synchronisé par Argo CD : l'appliquer avec `kubectl apply -f k8s/argocd/apps/attendance.yaml`.
+
 ## 3. Mise en place
 
 1. Fusionner la PR : Argo CD applique les réplicas, la répartition et les PDB (namespace `attendance`).
