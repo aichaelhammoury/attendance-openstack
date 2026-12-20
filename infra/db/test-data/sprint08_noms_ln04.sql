@@ -1,4 +1,4 @@
--- Sprint 08 · noms fictifs pour les 27 étudiants de test LN04 (démo et captures plus lisibles)
+-- Sprint 08 · noms fictifs européens pour les 27 étudiants de test LN04 (démo et captures plus lisibles)
 --
 -- PAS une migration : à lancer à la main, APRÈS infra/db/test-data/sprint06_ln04.sql, avec un rôle qui peut
 -- modifier students.students et attendance.session_roster (attendance_app). Relançable sans effet de bord.
@@ -11,33 +11,33 @@ BEGIN;
 UPDATE students.students s
 SET first_name = v.first_name, last_name = v.last_name, email = v.email
 FROM (VALUES
-  ('LN04000001', 'Youssef', 'Bennani', 'youssef.bennani@exemple.test'),
-  ('LN04000002', 'Amine', 'El Idrissi', 'amine.elidrissi@exemple.test'),
-  ('LN04000003', 'Omar', 'Tazi', 'omar.tazi@exemple.test'),
-  ('LN04000004', 'Mehdi', 'Alaoui', 'mehdi.alaoui@exemple.test'),
-  ('LN04000005', 'Hamza', 'Berrada', 'hamza.berrada@exemple.test'),
-  ('LN04000006', 'Karim', 'Chraibi', 'karim.chraibi@exemple.test'),
-  ('LN04000007', 'Anas', 'Fassi', 'anas.fassi@exemple.test'),
-  ('LN04000008', 'Ilyas', 'Benjelloun', 'ilyas.benjelloun@exemple.test'),
-  ('LN04000009', 'Reda', 'Lahlou', 'reda.lahlou@exemple.test'),
-  ('LN04000010', 'Ayoub', 'Naciri', 'ayoub.naciri@exemple.test'),
-  ('LN04000011', 'Zakaria', 'Sqalli', 'zakaria.sqalli@exemple.test'),
-  ('LN04000012', 'Othmane', 'Kettani', 'othmane.kettani@exemple.test'),
-  ('LN04000013', 'Adam', 'Bouzid', 'adam.bouzid@exemple.test'),
-  ('LN04000014', 'Soufiane', 'Amrani', 'soufiane.amrani@exemple.test'),
-  ('LN04000015', 'Nabil', 'Haddad', 'nabil.haddad@exemple.test'),
-  ('LN04000016', 'Imane', 'Bensaid', 'imane.bensaid@exemple.test'),
-  ('LN04000017', 'Hicham', 'Rami', 'hicham.rami@exemple.test'),
-  ('LN04000018', 'Badr', 'Ouazzani', 'badr.ouazzani@exemple.test'),
-  ('LN04000019', 'Ismail', 'Bekkali', 'ismail.bekkali@exemple.test'),
-  ('LN04000020', 'Walid', 'Mansouri', 'walid.mansouri@exemple.test'),
-  ('LN04000021', 'Tarik', 'Belhaj', 'tarik.belhaj@exemple.test'),
-  ('LN04000022', 'Saad', 'Lamrani', 'saad.lamrani@exemple.test'),
-  ('LN04000023', 'Khalil', 'Ennaji', 'khalil.ennaji@exemple.test'),
-  ('LN04000024', 'Kawtar', 'Ziani', 'kawtar.ziani@exemple.test'),
-  ('LN04000025', 'Yassine', 'Sebti', 'yassine.sebti@exemple.test'),
-  ('LN04000026', 'Rayan', 'Cherkaoui', 'rayan.cherkaoui@exemple.test'),
-  ('LN04000027', 'Marouane', 'Filali', 'marouane.filali@exemple.test')
+  ('LN04000001', 'Lucas', 'Martin', 'lucas.martin@exemple.test'),
+  ('LN04000002', 'Thomas', 'Bernard', 'thomas.bernard@exemple.test'),
+  ('LN04000003', 'Pedro', 'Almeida', 'pedro.almeida@exemple.test'),
+  ('LN04000004', 'Nicolas', 'Dubois', 'nicolas.dubois@exemple.test'),
+  ('LN04000005', 'Marco', 'Rossi', 'marco.rossi@exemple.test'),
+  ('LN04000006', 'Julien', 'Lefèvre', 'julien.lefevre@exemple.test'),
+  ('LN04000007', 'Daniel', 'Schmidt', 'daniel.schmidt@exemple.test'),
+  ('LN04000008', 'Antoine', 'Moreau', 'antoine.moreau@exemple.test'),
+  ('LN04000009', 'Miguel', 'Fernández', 'miguel.fernandez@exemple.test'),
+  ('LN04000010', 'Hugo', 'Laurent', 'hugo.laurent@exemple.test'),
+  ('LN04000011', 'Luca', 'Bianchi', 'luca.bianchi@exemple.test'),
+  ('LN04000012', 'Mathieu', 'Girard', 'mathieu.girard@exemple.test'),
+  ('LN04000013', 'Rafael', 'Costa', 'rafael.costa@exemple.test'),
+  ('LN04000014', 'Maxime', 'Fontaine', 'maxime.fontaine@exemple.test'),
+  ('LN04000015', 'Tiago', 'Ferreira', 'tiago.ferreira@exemple.test'),
+  ('LN04000016', 'Sophie', 'Lambert', 'sophie.lambert@exemple.test'),
+  ('LN04000017', 'Alexandre', 'Rousseau', 'alexandre.rousseau@exemple.test'),
+  ('LN04000018', 'Pablo', 'García', 'pablo.garcia@exemple.test'),
+  ('LN04000019', 'Louis', 'Mercier', 'louis.mercier@exemple.test'),
+  ('LN04000020', 'Jonas', 'Weber', 'jonas.weber@exemple.test'),
+  ('LN04000021', 'Victor', 'Blanc', 'victor.blanc@exemple.test'),
+  ('LN04000022', 'Matteo', 'Romano', 'matteo.romano@exemple.test'),
+  ('LN04000023', 'Paul', 'Garnier', 'paul.garnier@exemple.test'),
+  ('LN04000024', 'Clara', 'Moretti', 'clara.moretti@exemple.test'),
+  ('LN04000025', 'Diego', 'Navarro', 'diego.navarro@exemple.test'),
+  ('LN04000026', 'Simon', 'Chevalier', 'simon.chevalier@exemple.test'),
+  ('LN04000027', 'Bruno', 'Carvalho', 'bruno.carvalho@exemple.test')
 ) AS v (cne, first_name, last_name, email)
 WHERE s.cne = v.cne;
 
