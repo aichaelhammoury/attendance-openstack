@@ -346,3 +346,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Prompt : « voir le guide de sprint 8 alors commencer svp, je pense que j'ai terminé le sprint 7 » (énoncé du Sprint 08 collé).
 - Utilisation : tests/load/t40_upload.js (k6 : scénarios fumee, montee 1→20 enseignants, rafale de 200 photos ; seuils de réussite), tests/load/t40_metrics.py (relevé en lecture seule des pods de reconnaissance, du CPU du HPA et du lag Kafka), tests/load/t40_graphs.py (graphiques PNG pour le rapport), 7 tests sans cluster dans le job CI charge-outils, docs/t40-tests-de-charge.md. Graphiques vérifiés sur des données fictives ; essais réels à faire sur le cluster après T38 (C) et T39 (D).
 - Suite (8 déc.) : relecture de la #71 par D collée (« limite de 5 connexions par minute et par IP ; module de test au lieu de LN04 »). Claude a vérifié la limite dans auth-service (chaque tentative compte, avant Keystone), déplacé la connexion dans setup() avec un jeton partagé et un arrêt propre à 14 min ou au premier 401, et remplacé LN04 par un module de test dans docs/t40-tests-de-charge.md.
+
+## Sprint 08 — T37 · PostgreSQL haute disponibilité (B)
+- Date : 2026-12-20
+- Outil : Claude Code
+- Prompt : « d'accord alors finis le sprint 8 » (T37 du guide : primaire + réplica CloudNativePG, sauvegarde quotidienne dans Swift, restauration et bascule).
+- Utilisation : k8s/postgres-ha (cluster à côté de l'ancienne base), CronJob postgres-backup et app/db_backup.py (Swift, SHA-256, expiration 14 jours), scripts de restauration et de test de bascule, composant Kustomize pour basculer les services, docs/t37-postgres-ha.md. Restauration et droits vérifiés sur deux PostgreSQL 17 jetables ; panne du primaire testée sur un mini-cluster kind (coupure 9,5 s, 0 écriture confirmée perdue) ; essais sur DevStack à faire.

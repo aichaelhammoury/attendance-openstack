@@ -1,0 +1,54 @@
+# T37 (Sprint 08, B) — PostgreSQL haute disponibilité : 1 primaire + 1 réplica (CloudNativePG 1.31).
+# Installé À CÔTÉ de l'ancien StatefulSet « postgres » : l'appliquer ne change rien pour les services.
+# La bascule des services se fait ensuite avec k8s/apps/components/postgres-ha (docs/t37-postgres-ha.md).
+# Hors d'Argo CD, comme k8s/kafka : un « prune » ne doit jamais pouvoir supprimer la base.
+#   kubectl apply -f k8s/postgres-ha/cluster.yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-ha
+  namespace: attendance
+  labels: {app.kubernetes.io/name: postgres-ha, app.kubernetes.io/component: database}
+spec:
+  instances: 2
+  # Image « standard » : pgvector inclus (l'image « minimal » ne l'a pas). PostgreSQL 17, comme avant.
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-bookworm
+  primaryUpdateStrategy: unsupervised
+
+  bootstrap:
+    initdb:
+      database: attendance
+      owner: attendance                      # propriétaire des tables, utilisé par Flyway
+      secret: {name: postgres-ha-owner}      # créé par infra/db/ha/t37-secret.sh
+      # Même ordre de tri que l'ancienne base (noms avec accents : « Élalami » après « Bennani »)
+      localeCollate: en_US.UTF-8
+      localeCType: en_US.UTF-8
+      postInitApplicationSQL:
+        # « attendance » n'est plus superutilisateur : on lui donne seulement ce que Flyway demande
+        - CREATE EXTENSION IF NOT EXISTS vector
+        - ALTER ROLE attendance CREATEROLE    # V3, V5, V8 et V9 créent les rôles des services
+
+  postgresql:
+    parameters:
+      max_connections: "100"
+      shared_buffers: 128MB
+    # Une écriture est confirmée seulement quand le réplica l'a aussi : rien n'est perdu si le primaire
+    # meurt. « preferred » : si le réplica est arrêté, le primaire continue seul au lieu de bloquer.
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+
+  # Primaire et réplica sur deux workers différents si possible (2 workers seulement : « preferred »)
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: preferred
+
+  storage:
+    storageClass: local-path
+    size: 5Gi
+  # Budget RAM : mêmes valeurs que l'ancien pod, pour chaque instance (workers de 4 Go, T15)
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}

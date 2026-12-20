@@ -1,0 +1,8 @@
+T37 - Test de bascule sur un mini-cluster kind (Kubernetes 1.37.0, 2 noeuds, VM de B), 20/12/2026
+CloudNativePG 1.31.0, PostgreSQL 17.12. Commande : bash infra/db/ha/t37-bascule.sh (heures UTC de la VM)
+
+18:34:18 primaire : postgres-ha-1 ; arrêt brutal pendant les écritures
+18:34:26 nouveau primaire : postgres-ha-2
+écritures confirmées : 46 ; perdues : 0 ; coupure la plus longue : 9.5 s
+18:34:44 instances prêtes : 2/2 (l'ancien primaire revient comme réplica)
+RÉUSSI

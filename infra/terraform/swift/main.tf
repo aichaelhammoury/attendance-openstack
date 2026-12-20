@@ -59,3 +59,15 @@ resource "openstack_objectstorage_container_v1" "class_photos" {
     "retention-days" = "30"
   }
 }
+
+# T37 — Sauvegardes quotidiennes de PostgreSQL. Seul svc-storage y accède : une sauvegarde contient les
+# noms et les embeddings. Chaque objet expire seul (X-Delete-After posé par le CronJob postgres-backup).
+resource "openstack_objectstorage_container_v1" "db_backups" {
+  name            = "db-backups"
+  container_read  = local.svc_acl["svc-storage"]
+  container_write = local.swift_write
+
+  metadata = {
+    "retention-days" = "14"
+  }
+}
