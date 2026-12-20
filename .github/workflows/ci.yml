@@ -237,6 +237,14 @@ jobs:
           kubectl kustomize k8s/apps/overlays/gitops > /tmp/gitops.yaml
           ! grep -q '^kind: Secret' /tmp/gitops.yaml || { echo "Un Secret dans l'overlay gitops : interdit"; exit 1; }
           kubectl kustomize k8s/argocd/install > /dev/null
+      # T37 : la bascule vers PostgreSQL HA doit rester applicable en une ligne
+      - name: Rendu de la bascule PostgreSQL HA
+        run: |
+          mkdir -p /tmp/k && cp -r k8s infra /tmp/k/ && cd /tmp/k/k8s/apps/overlays/gitops
+          grep -q 'components/postgres-ha' kustomization.yaml ||
+            printf '\ncomponents:\n  - ../../components/postgres-ha\n' >> kustomization.yaml
+          kubectl kustomize . > /tmp/gitops-ha.yaml
+          grep -q 'cnpg.io/instanceRole: primary' /tmp/gitops-ha.yaml
       # Les CRD (Traefik Middleware, IngressRoute…) ne sont pas dans le schéma Kubernetes de base :
       # leurs schémas viennent du catalogue communautaire datreeio/CRDs-catalog, figé sur un commit
       # (CI reproductible ; suggestion de A dans la relecture de #46).
@@ -247,7 +255,7 @@ jobs:
           kubeconform -strict -summary
           -schema-location default
           -schema-location "$CRD_SCHEMAS"
-          /tmp/base.yaml /tmp/devstack.yaml /tmp/gitops.yaml k8s/argocd/apps/
+          /tmp/base.yaml /tmp/devstack.yaml /tmp/gitops.yaml /tmp/gitops-ha.yaml k8s/argocd/apps/ k8s/postgres-ha/
 
   # T30 (Sprint 06) — Déploiement continu. Le cluster DevStack n'est pas joignable depuis GitHub :
   # ce job ne déploie pas, il écrit dans Git les tags des images qui viennent d'être publiées.
