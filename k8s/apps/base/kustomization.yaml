@@ -23,3 +23,4 @@ resources:
   - sprint05.yaml
   - face-recognition-service   # T30 (Sprint 06)
   - ingress                    # T26 (Sprint 06)
+  - ha                         # T36 (Sprint 08) : PodDisruptionBudget
