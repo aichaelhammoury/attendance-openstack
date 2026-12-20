@@ -1,0 +1,21 @@
+# T38 — rafale T39 du 20 déc. 2026 (200 photos envoyées à 19:25 par D), relevé en lecture seule toutes les 30 s
+# heure | cible CPU du HPA, réplicas | état des pods | pod:CPU/mémoire (kubectl top)
+19:29:19 | cpu: 118%/70% 5 | Running Running Running Running Running | 2dzfw:966m/447Mi 5kq7h:21m/447Mi g6wlq:979m/452Mi m46jv:32m/449Mi mbrxp:958m/505Mi 
+19:29:57 | cpu: 80%/70% 5 | Running Running Running Running Running | 2dzfw:961m/504Mi 5kq7h:33m/447Mi g6wlq:973m/546Mi m46jv:21m/449Mi mbrxp:23m/448Mi 
+19:30:34 | cpu: 81%/70% 5 | Running Running Running Running Running | 2dzfw:976m/447Mi 5kq7h:25m/447Mi g6wlq:977m/539Mi m46jv:21m/449Mi mbrxp:49m/448Mi 
+19:31:10 | cpu: 80%/70% 5 | Running Running Running Running Running | 2dzfw:967m/447Mi 5kq7h:25m/447Mi g6wlq:505m/451Mi m46jv:33m/449Mi mbrxp:30m/448Mi 
+19:31:47 | cpu: 44%/70% 5 | Running Running Running Running Running | 2dzfw:920m/447Mi 5kq7h:23m/447Mi g6wlq:25m/451Mi m46jv:35m/449Mi mbrxp:23m/448Mi 
+19:32:23 | cpu: 5%/70% 5 | Running Running Running Running Running | 2dzfw:23m/447Mi 5kq7h:26m/447Mi g6wlq:26m/451Mi m46jv:27m/449Mi mbrxp:22m/448Mi 
+19:33:00 | cpu: 7%/70% 5 | Running Running Running Running Running | 2dzfw:33m/447Mi 5kq7h:24m/447Mi g6wlq:27m/451Mi m46jv:22m/449Mi mbrxp:24m/448Mi 
+19:33:36 | cpu: 6%/70% 4 | Running Running Running Running | 5kq7h:40m/447Mi g6wlq:32m/451Mi m46jv:30m/449Mi mbrxp:27m/448Mi 
+19:34:12 | cpu: 7%/70% 4 | Running Running Running Running | 5kq7h:28m/447Mi g6wlq:27m/451Mi m46jv:25m/449Mi mbrxp:22m/448Mi 
+19:34:49 | cpu: 6%/70% 3 | Running Running Running | 5kq7h:29m/447Mi m46jv:38m/449Mi mbrxp:24m/448Mi 
+19:35:26 | cpu: 4%/70% 3 | Running Running | m46jv:27m/449Mi mbrxp:22m/448Mi 
+19:36:02 | cpu: 5%/70% 2 | Running Running | m46jv:23m/449Mi mbrxp:19m/448Mi 
+retour à 2 pods à 19:36:02
+19m         Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 2; reason: Current number of replicas below Spec.MinReplicas
+10m         Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 4; reason: cpu resource utilization (percentage of request) above target
+9m24s       Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 5; reason: cpu resource utilization (percentage of request) above target
+2m49s       Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 4; reason: All metrics below target
+109s        Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 3; reason: All metrics below target
+48s         Normal    SuccessfulRescale              horizontalpodautoscaler/face-recognition-service   New size: 2; reason: All metrics below target
