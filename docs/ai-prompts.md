@@ -352,3 +352,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude
 - Prompt : « On passe à T36 : au moins 2 réplicas pour chaque service critique sur des nœuds différents, répartition de charge, test de panne (supprimer un pod, arrêter une VM worker dans Nova), noter la limite du control-plane unique. » Puis : « fix all, make it all work in good conditions ».
 - Utilisation : inventaire du cluster (services à 1 pod, Traefik et CoreDNS à 1 pod), 2 réplicas + topologySpreadConstraints + anti-affinité + basculement en 30 s, PodDisruptionBudget (k8s/apps/base/ha), Traefik et CoreDNS à 2 pods (k8s/platform/traefik-ha.yaml, infra/k3s/t36-platform-ha.sh), test de panne (infra/k3s/t36-panne.sh), docs/t36-haute-disponibilite.md.
+
+## Sprint 06 (reste) — T18 · Relance avec le rôle embedding_sync (C)
+- Date : 2026-12-20
+- Outil : Claude (Claude Code)
+- Prompt : mot de passe embedding_sync transmis par E, puis relance demandée.
+- Utilisation : relance de scripts/sync_reference_embeddings.py sur la base du cluster (port-forward), comparaison des 27 vecteurs avant/après et test des droits du rôle (lectures et écritures refusées hors périmètre). Résultat ajouté à docs/t18-embeddings.md.

@@ -46,3 +46,17 @@ FROM faces.embeddings
 WHERE reference_photo_id IS NULL
   AND model_version = 'yunet-2023mar+sface-2021dec';
 ```
+
+## Relance sur le cluster avec le rôle `embedding_sync` (20 déc. 2026)
+
+Au Sprint 06, les embeddings des 27 étudiants de test LN04 avaient été calculés avec le rôle `attendance_app`, qui a accès à toutes les tables. Le rôle dédié `embedding_sync` (migration V9, PR #57) les a recalculés depuis un poste de l'équipe, par un `kubectl port-forward` vers PostgreSQL. Le script `scripts/sync_reference_embeddings.py` est identique à celui de `main`.
+
+| Vérification | Résultat |
+| --- | --- |
+| Synchronisation | Code de sortie 0, en 51 s. 27 étudiants, 74 portraits valides sur 74, chaque vecteur enregistré puis relu. |
+| Comparaison avec les embeddings d'avant | 27 vecteurs sur 27 identiques (empreinte SHA-256 du vecteur), aucun ajouté, supprimé ou modifié. |
+| Lecture de `faces.reference_photos` et `faces.consents` | Autorisée (74 portraits, 27 consentements). |
+| Lecture de `students.students` et `attendance.sessions` | **Refusée** |
+| `UPDATE` sur `faces.consents` et `faces.embeddings` | **Refusé** (le script n'utilise que `DELETE` puis `INSERT`) |
+
+T18 fonctionne donc avec le minimum de droits : le calcul des références ne voit ni l'identité des étudiants ni les séances.
