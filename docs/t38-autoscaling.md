@@ -1,12 +1,12 @@
 # T38 · Autoscaling de la reconnaissance
 
-Le service de reconnaissance (T28) passe automatiquement de **1 à 5 pods** selon la charge CPU : `HorizontalPodAutoscaler`, cible de **70 %** du CPU demandé. Pour que 5 pods tiennent sur les deux workers, chaque pod réserve maintenant **640 Mi** de mémoire au lieu de 1 280 Mi. C'est possible parce que le worker réduit chaque photo à 2 560 px avant l'analyse.
+Le service de reconnaissance (T28) passe automatiquement de **2 à 5 pods** selon la charge CPU : `HorizontalPodAutoscaler`, cible de **70 %** du CPU demandé. Pour que 5 pods tiennent sur les deux workers, chaque pod réserve maintenant **640 Mi** de mémoire au lieu de 1 280 Mi. C'est possible parce que le worker réduit chaque photo à 2 560 px avant l'analyse.
 
 ## Ce qui change
 
 | Fichier | Changement |
 | --- | --- |
-| `k8s/apps/base/face-recognition-service/hpa.yaml` | HPA `autoscaling/v2` : min 1, max 5, CPU 70 %. Montée de 2 pods par minute au plus, sans attente. Descente de 1 pod par minute après 2 min de calme. |
+| `k8s/apps/base/face-recognition-service/hpa.yaml` | HPA `autoscaling/v2` : min 2 (haute disponibilité, T36), max 5, CPU 70 %. Montée de 2 pods par minute au plus, sans attente. Descente de 1 pod par minute après 2 min de calme. |
 | `k8s/apps/base/face-recognition-service/deployment.yaml` | La ligne `replicas` est retirée : c'est le HPA qui décide du nombre de pods. Sinon, Argo CD remettrait 1 pod à chaque synchronisation. Mémoire : request 640 Mi, limit 1 Gi (avant : 1 280 / 1 536 Mi). |
 | `services/face-recognition-service/app/recognition.py` | `limit_size()` ramène le plus grand côté de la photo à 2 560 px avant la détection, comme la page d'upload. |
 | `scripts/t38_memory.py` | Mesure du pic mémoire et du temps par photo, sur les 27 photos du dataset. |
@@ -29,7 +29,7 @@ La request de 640 Mi correspond au pic, plus environ 15 %. La limite de 1 Gi lai
 
 `photo.stored` a **6 partitions** (`k8s/kafka/20-topics.yaml`). Dans un groupe de consommateurs Kafka, une partition est lue par un seul pod à la fois. Avec 5 pods, chacun lit au moins une partition. Au-delà de 6 pods, certains n'auraient rien à lire. Le budget mémoire suit : 5 × 640 Mi = 3,2 Gi, répartis sur les deux workers par la contrainte `topologySpreadConstraints` déjà en place.
 
-Le HPA calcule l'utilisation par rapport à la request CPU de 500m. Un pod qui traite des photos en continu utilise environ 1 cœur, soit 200 % de sa request. Une rafale de photos fait donc monter le nombre de pods dès la première minute. Quand la file Kafka est vide, les pods redescendent un par un. Un pod arrêté termine sa photo et valide son offset avant de s'arrêter (`terminationGracePeriodSeconds: 30`). La livraison au moins une fois et l'idempotence de T28 et T39 évitent les doublons pendant ces rééquilibrages.
+Le HPA calcule l'utilisation par rapport à la request CPU de 500m. Un pod qui traite des photos en continu utilise environ 1 cœur, soit 200 % de sa request. Une rafale de photos fait donc monter le nombre de pods dès la première minute. Quand la file Kafka est vide, les pods redescendent un par un jusqu'à 2. Le minimum est de 2 et non de 1 à la demande de T36 (A) : un pod par worker, grâce à `topologySpreadConstraints`. Si un nœud tombe, l'autre pod continue à lire les 6 partitions pendant que Kubernetes recrée le second. Un pod arrêté termine sa photo et valide son offset avant de s'arrêter (`terminationGracePeriodSeconds: 30`). La livraison au moins une fois et l'idempotence de T28 et T39 évitent les doublons pendant ces rééquilibrages.
 
 ## Vérification sur le cluster
 
@@ -47,7 +47,7 @@ Avant le déploiement (20 déc. 2026, kubeconfig en lecture seule `user-c`) :
 
 ```powershell
 kubectl top nodes                                          # metrics-server répond (inclus dans k3s)
-kubectl -n attendance get hpa face-recognition-service     # TARGETS cpu: x%/70%, MINPODS 1, MAXPODS 5
+kubectl -n attendance get hpa face-recognition-service     # TARGETS cpu: x%/70%, MINPODS 2, MAXPODS 5
 kubectl -n kafka get kafkatopic photo-stored -o jsonpath='{.spec.partitions}'   # 6
 kubectl -n attendance top pods -l app.kubernetes.io/name=face-recognition-service
 ```
@@ -55,7 +55,7 @@ kubectl -n attendance top pods -l app.kubernetes.io/name=face-recognition-servic
 Test de montée en charge, avec la rafale de T39 (D) ou le scénario k6 de T40 (E) :
 
 ```powershell
-kubectl -n attendance get hpa face-recognition-service --watch    # REPLICAS passe de 1 à 5, puis redescend
+kubectl -n attendance get hpa face-recognition-service --watch    # REPLICAS passe de 2 à 5, puis redescend à 2
 ```
 
 Le relevé du nombre de pods, du CPU du HPA et du lag Kafka se fait avec `tests/load/t40_metrics.py`, et les graphiques avec `tests/load/t40_graphs.py` (T40). Les résultats seront ajoutés ici.

@@ -1,4 +1,5 @@
-# T38 (Sprint 08) — Autoscaling de la reconnaissance : 1 à 5 pods, cible 70 % du CPU demandé (500m).
+# T38 (Sprint 08) — Autoscaling de la reconnaissance : 2 à 5 pods, cible 70 % du CPU demandé (500m).
+# Minimum 2 (T36, haute disponibilité) : un pod par worker, la reconnaissance continue si un nœud tombe.
 # Métriques : metrics-server, inclus dans k3s. Au plus 5 pods, car photo.stored a 6 partitions
 # (k8s/kafka/20-topics.yaml) : au-delà, des pods n'auraient aucune partition à lire.
 apiVersion: autoscaling/v2
@@ -11,7 +12,7 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: face-recognition-service
-  minReplicas: 1
+  minReplicas: 2
   maxReplicas: 5
   metrics:
     - type: Resource

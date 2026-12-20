@@ -351,4 +351,4 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Date : 2026-12-20
 - Outil : Claude (Claude Code)
 - Prompt : « maintenant sprint 8 » (énoncé du Sprint 08 collé).
-- Utilisation : mesure du pic mémoire par format de photo (scripts/t38_memory.py), réduction des photos à 2560 px dans le worker (limit_size, 1 test ajouté), HPA 1→5 pods à 70 % CPU (hpa.yaml), retrait de `replicas` du Deployment et requests mémoire ramenées à 640 Mi, docs/t38-autoscaling.md. Vérifications sur le cluster et test de charge à faire avec D et E.
+- Utilisation : mesure du pic mémoire par format de photo (scripts/t38_memory.py), réduction des photos à 2560 px dans le worker (limit_size, 1 test ajouté), HPA 2→5 pods à 70 % CPU (hpa.yaml, minimum 2 demandé pour T36), retrait de `replicas` du Deployment et requests mémoire ramenées à 640 Mi, docs/t38-autoscaling.md. Vérifications sur le cluster et test de charge à faire avec D et E.
