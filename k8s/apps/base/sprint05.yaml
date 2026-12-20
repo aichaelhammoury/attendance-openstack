@@ -50,10 +50,24 @@ spec:
             - secretRef: {name: attendance-service-secrets}
           ports:
             - {name: http, containerPort: 8000}
+          # T40 : sans resources et avec le délai par défaut (1 s), les 2 pods redémarraient sous la charge
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: "1", memory: 768Mi}   # 40 envois de 8 Mo à la fois : pic mesuré 574 Mi
+          startupProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 5
+            failureThreshold: 12
           livenessProbe:
             httpGet: {path: /health/live, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
           readinessProbe:
             httpGet: {path: /health/ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
