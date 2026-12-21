@@ -394,3 +394,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompts : « prépare T40 », « lance T40 », « prépare la PR T40 ».
 - Utilisation : installation de k6, conversion des photos en JPEG 2560 px (hors dépôt), attente du retour au calme après la rafale T39, scénarios fumee et montee sur le module T39-TEST avec le relevé t40_metrics.py, graphiques t40_graphs.py, diagnostic des erreurs (redémarrages d'attendance-service par la sonde liveness, pods sur k8s-cp) et de la limite du tunnel ; résultats au §5 de docs/t40-tests-de-charge.md.
+
+## Sprint 08 — T36 (correctif) · Répartition des pods pendant les mises à jour (A)
+- Date : 2026-12-21
+- Outil : Claude (Claude Code)
+- Prompt : sortie de `kubectl get pods -o wide` après la fusion de la #87 (2 pods de `web` et d'`attendance-service` sur le même worker), puis « whats next ».
+- Utilisation : diagnostic (les anciens pods d'un rollout sont comptés par la répartition et l'anti-affinité), correction immédiate en supprimant un pod de chaque service, puis `matchLabelKeys: [pod-template-hash]` sur les 12 règles des 6 Deployments, note dans docs/t36-haute-disponibilite.md. Validé avec `kubectl kustomize` et `kubectl apply --dry-run=server`.

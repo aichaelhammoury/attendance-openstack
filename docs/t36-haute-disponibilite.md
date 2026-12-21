@@ -50,6 +50,8 @@ taint stricte sur le nœud : PostgreSQL a son volume local-path sur k8s-cp et ne
 Conséquence : pendant la panne d'un worker, toute l'application tient sur l'autre worker (4 Go). La
 reconnaissance garde ses 2 pods, mais le HPA ne peut plus monter jusqu'à 5 (pods en `Pending`).
 
+**Répartition pendant les mises à jour (21 déc. 2026).** Après la fusion de la #87, `web` et `attendance-service` avaient leurs 2 pods sur le même worker. Pendant une mise à jour progressive, les nouveaux pods sont placés pendant que les anciens tournent encore : la règle de répartition et l'anti-affinité comptaient ces anciens pods et envoyaient les deux nouveaux sur l'autre nœud. Correctif : `matchLabelKeys: [pod-template-hash]` dans `topologySpreadConstraints` et dans `podAntiAffinity` des 6 Deployments, pour ne compter que les pods de la même version. Sans lui, le regroupement revenait à chaque fusion sur `main` (le job `deploy-tags` redémarre tous les pods). Corrigé à la main le jour même en supprimant un pod de chaque service ; validé avec `kubectl apply --dry-run=server`.
+
 ## 3. Mise en place
 
 1. Fusionner la PR : Argo CD applique les réplicas, la répartition et les PDB (namespace `attendance`).
