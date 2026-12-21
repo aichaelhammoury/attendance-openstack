@@ -30,6 +30,7 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: {app.kubernetes.io/name: attendance-service}
+          matchLabelKeys: [pod-template-hash]
       affinity:
         # T36 : aucun pod de l'application sur k8s-cp (l'API Kubernetes garde ses ressources sous charge).
         # PostgreSQL et Kafka (volumes local-path) et les composants système ne sont pas concernés.
@@ -45,6 +46,7 @@ spec:
                 topologyKey: kubernetes.io/hostname
                 labelSelector:
                   matchLabels: {app.kubernetes.io/name: attendance-service}
+                matchLabelKeys: [pod-template-hash]
       # T36 : pod d'un nœud injoignable recréé ailleurs après 30 s (300 s par défaut)
       tolerations:
         - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
@@ -121,6 +123,7 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels: {app.kubernetes.io/name: web}
+          matchLabelKeys: [pod-template-hash]
       affinity:
         # T36 : aucun pod de l'application sur k8s-cp (l'API Kubernetes garde ses ressources sous charge).
         # PostgreSQL et Kafka (volumes local-path) et les composants système ne sont pas concernés.
@@ -136,6 +139,7 @@ spec:
                 topologyKey: kubernetes.io/hostname
                 labelSelector:
                   matchLabels: {app.kubernetes.io/name: web}
+                matchLabelKeys: [pod-template-hash]
       # T36 : pod d'un nœud injoignable recréé ailleurs après 30 s (300 s par défaut)
       tolerations:
         - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
