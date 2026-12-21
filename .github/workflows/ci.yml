@@ -8,6 +8,11 @@ on:
   pull_request:
   push:
     branches: [main]
+    # La fusion d'une PR de déploiement ne change que les tags d'image : ne pas tout reconstruire,
+    # sinon elle produirait de nouvelles images, donc une nouvelle PR de déploiement, sans fin.
+    # (Les PR qui modifient ce fichier passent quand même par la CI : pull_request n'a pas de filtre.)
+    paths-ignore:
+      - k8s/apps/overlays/gitops/kustomization.yaml
   workflow_dispatch:
 
 permissions:
@@ -314,8 +319,13 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # main est protégée (règle protect-main : PR + 1 approbation, aussi pour la CI) : ce job n'écrit plus
+    # dans main. Il pousse les nouveaux tags sur la branche deploy/images et ouvre (ou met à jour) la PR
+    # « deploy: images sha-… ». Un membre de l'équipe l'approuve et la fusionne ; Argo CD déploie alors.
+    # Prérequis (Settings → Actions → General) : « Allow GitHub Actions to create and approve pull requests ».
     permissions:
-      contents: write
+      contents: write        # pousser la branche deploy/images (pas main)
+      pull-requests: write   # ouvrir ou mettre à jour la PR de déploiement
     concurrency:
       group: deploy-tags
       cancel-in-progress: false
@@ -335,15 +345,30 @@ jobs:
             fi
           done
           git diff --stat
-      - name: Commit (sans relancer la CI)
+      - name: PR de déploiement (branche deploy/images)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add k8s/apps/overlays/gitops/kustomization.yaml
           git diff --cached --quiet && { echo "Rien à changer"; exit 0; }
-          git commit -m "deploy: images sha-${GITHUB_SHA::7} [skip ci]"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          TAG="sha-${GITHUB_SHA::7}"
+          BRANCH=deploy/images
+          # Une seule PR de déploiement à la fois : la branche part toujours de main et porte les tags
+          # les plus récents (ils contiennent tout ce qui a été fusionné avant).
+          git switch -c "$BRANCH"
+          git commit -m "deploy: images $TAG [skip ci]"
+          git push --force origin "$BRANCH"
+          TITLE="deploy: images $TAG"
+          BODY="Déploiement des images \`$TAG\` (commit $GITHUB_SHA), construites et testées par la CI de main.
+          Ne change que les tags de \`k8s/apps/overlays/gitops/kustomization.yaml\`. Après la fusion, Argo CD redéploie les services.
+          Approuver puis fusionner quand personne ne fait de test sur le cluster."
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --title "$TITLE" --body "$BODY"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$BODY"
+          fi
 
   ci-ok:
     name: ci-ok

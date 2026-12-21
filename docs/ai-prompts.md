@@ -388,3 +388,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompt : « go » après les confirmations de A (tests de panne finis), B (module T39-TEST) et C (autoscaling actif).
 - Utilisation : création des 10 séances de test (D tape le mot de passe), lancement de scripts/kafka/t39_rafale.py depuis un pod temporaire du namespace kafka, relevé de l'autoscaling, résultats dans docs/t39-kafka-resilience.md et docs/captures/sprint08/. Pod supprimé après le test.
+
+## Sprint 08 — CI : déploiement par PR (E)
+- Date : 2026-12-21
+- Outil : Claude (Claude Code)
+- Prompt : « prépare le déploiement par PR » (job deploy-tags rejeté par la règle protect-main depuis que le dépôt est public).
+- Utilisation : diagnostic du rejet (GH013, « Changes must be made through a pull request »), job deploy-tags qui ouvre ou met à jour la PR « deploy: images » sur la branche deploy/images au lieu de pousser sur main, paths-ignore sur le push de main pour éviter une boucle, section 3 de docs/t30-recognition-cd.md. Aucune exception ajoutée à la règle.
