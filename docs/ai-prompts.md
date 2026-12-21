@@ -394,3 +394,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompts : « prépare T40 », « lance T40 », « prépare la PR T40 ».
 - Utilisation : installation de k6, conversion des photos en JPEG 2560 px (hors dépôt), attente du retour au calme après la rafale T39, scénarios fumee et montee sur le module T39-TEST avec le relevé t40_metrics.py, graphiques t40_graphs.py, diagnostic des erreurs (redémarrages d'attendance-service par la sonde liveness, pods sur k8s-cp) et de la limite du tunnel ; résultats au §5 de docs/t40-tests-de-charge.md.
+
+## Sprint 08 — Bilan de la revue et rétrospective (E)
+- Date : 2026-12-21
+- Outil : Claude (Claude Code)
+- Prompt : « prépare le bilan du sprint 8 ».
+- Utilisation : revue case par case à partir des PR et des docs T36 à T40, travail de chacun, problèmes rencontrés et solutions, limites assumées, proposition de rétrospective à valider en équipe (docs/sprint08-bilan.md).
