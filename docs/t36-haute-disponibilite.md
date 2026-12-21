@@ -43,6 +43,13 @@ pour laisser la main à l'autoscaling. Résultat : après la fusion de T36, Argo
 existants restaient à 1 pod. L'exception est maintenant limitée à `face-recognition-service`, le seul avec un HPA
 (T38). Ce fichier n'est pas synchronisé par Argo CD : l'appliquer avec `kubectl apply -f k8s/argocd/apps/attendance.yaml`.
 
+**Pas de pod de l'application sur k8s-cp (20 déc., demande de E après T40).** Pendant le test de charge,
+des pods de la reconnaissance et d'attendance-service tournaient sur le control-plane. Les 6 Deployments de
+l'application ont maintenant une `nodeAffinity` obligatoire « pas de rôle control-plane ». On n'utilise pas de
+taint stricte sur le nœud : PostgreSQL a son volume local-path sur k8s-cp et ne pourrait plus redémarrer.
+Conséquence : pendant la panne d'un worker, toute l'application tient sur l'autre worker (4 Go). La
+reconnaissance garde ses 2 pods, mais le HPA ne peut plus monter jusqu'à 5 (pods en `Pending`).
+
 ## 3. Mise en place
 
 1. Fusionner la PR : Argo CD applique les réplicas, la répartition et les PDB (namespace `attendance`).
