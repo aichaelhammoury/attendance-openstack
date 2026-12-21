@@ -394,3 +394,9 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Outil : Claude (Claude Code)
 - Prompts : « prépare T40 », « lance T40 », « prépare la PR T40 ».
 - Utilisation : installation de k6, conversion des photos en JPEG 2560 px (hors dépôt), attente du retour au calme après la rafale T39, scénarios fumee et montee sur le module T39-TEST avec le relevé t40_metrics.py, graphiques t40_graphs.py, diagnostic des erreurs (redémarrages d'attendance-service par la sonde liveness, pods sur k8s-cp) et de la limite du tunnel ; résultats au §5 de docs/t40-tests-de-charge.md.
+
+## Sprint 08 — CI : déploiement par PR (E)
+- Date : 2026-12-21
+- Outil : Claude (Claude Code)
+- Prompt : « prépare le déploiement par PR » (job deploy-tags rejeté par la règle protect-main depuis que le dépôt est public).
+- Utilisation : diagnostic du rejet (GH013, « Changes must be made through a pull request »), job deploy-tags qui ouvre ou met à jour la PR « deploy: images » sur la branche deploy/images au lieu de pousser sur main, paths-ignore sur le push de main pour éviter une boucle, section 3 de docs/t30-recognition-cd.md. Aucune exception ajoutée à la règle.

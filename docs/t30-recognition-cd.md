@@ -6,14 +6,15 @@
 |---|---|
 | Deployment de la reconnaissance avec requests et limits | `k8s/apps/base/face-recognition-service/` : request 500m CPU / 1 280 Mi, limit 1 CPU / 1 536 Mi |
 | CD alors que le cluster n'est pas joignable depuis Internet | **Argo CD dans le cluster** (mode pull) : il lit `k8s/apps/overlays/gitops` sur `main` |
-| Une fusion sur `main` déploie automatiquement | Job CI `Déploiement : tags d'image` : il écrit `sha-<commit>` dans l'overlay gitops et Argo CD l'applique |
+| Une fusion sur `main` déploie automatiquement | Job CI `Déploiement : tags d'image` : il écrit `sha-<commit>` dans l'overlay gitops et ouvre la PR « deploy: images » ; une fois approuvée et fusionnée, Argo CD l'applique (§3) |
 | Retour arrière | `git revert` du commit de déploiement (procédure testée ci-dessous) |
 
 ```
 fusion sur main ──► CI GitHub : tests, images ghcr.io/…:sha-abc1234
                          │
-                         └─► job deploy-tags : commit « deploy: images sha-abc1234 [skip ci] »
-                                                          │
+                         └─► job deploy-tags : PR « deploy: images sha-abc1234 » (branche deploy/images)
+                                   │ approbation + fusion par l'équipe (règle protect-main)
+                                   ▼                      │
 cluster k3s (DevStack)   Argo CD ◄── lit Git toutes les 60 s (connexion sortante)
                            └─► kubectl apply de k8s/apps/overlays/gitops → nouveaux pods
 ```
@@ -98,12 +99,18 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.pas
 ## 3. Déploiement automatique à chaque fusion
 
 1. Une PR est fusionnée sur `main`. La CI construit et publie `ghcr.io/aichaelhammoury/attendance-<service>:sha-<commit>`.
-2. Si `ci-ok` est vert, le job `Déploiement : tags d'image` remplace les `newTag` de `k8s/apps/overlays/gitops/kustomization.yaml` par `sha-<commit>`. Il ne le fait que pour les services présents dans `services/`. Il commite ensuite `deploy: images sha-<commit> [skip ci]` sur `main`. Le `[skip ci]` évite une boucle.
-3. Argo CD voit le commit en 60 s au plus et applique le changement. Les Deployments font un rolling update.
+2. Si `ci-ok` est vert, le job `Déploiement : tags d'image` remplace les `newTag` de `k8s/apps/overlays/gitops/kustomization.yaml` par `sha-<commit>`. Il ne le fait que pour les services présents dans `services/`. Il pousse ce changement sur la branche `deploy/images` et ouvre (ou met à jour) la PR **« deploy: images sha-<commit> »**.
+3. Un membre de l'équipe **approuve et fusionne** cette PR, quand personne ne fait de test sur le cluster.
+4. Argo CD voit le changement sur `main` en 60 s au plus et l'applique. Les Deployments font un rolling update.
 
 On n'utilise pas `latest` pour le déploiement : un tag qui ne change pas ne déclenche aucune mise à jour, et on ne saurait pas quelle version tourne.
 
-Si la protection de `main` est activée plus tard (voir `ci-docker.md`), il faut autoriser `github-actions[bot]` à pousser. Sinon, le job doit ouvrir une PR au lieu de pousser.
+**Pourquoi une PR (depuis le 21 déc. 2026).** Depuis que le dépôt est public, la règle `protect-main` (PR + 1 approbation) s'applique aussi à la CI. Jusqu'au 20 déc., le job poussait directement sur `main` ; il a échoué à partir des fusions #79, #83, #84 et #85 (« Changes must be made through a pull request »). On a choisi de **ne créer aucune exception** à la règle : le déploiement passe par une PR comme le reste. Le prix : chaque déploiement attend une approbation, ce qui laisse aussi l'équipe choisir le moment (pas de redéploiement pendant un test de charge ou une démo).
+
+- **Une seule PR de déploiement à la fois** : la branche `deploy/images` repart de `main` à chaque exécution et porte les tags les plus récents, qui contiennent tout ce qui a été fusionné avant.
+- **Pas de boucle** : la CI de `main` ignore les push qui ne touchent que `k8s/apps/overlays/gitops/kustomization.yaml` (`paths-ignore`). Sinon, fusionner la PR de déploiement reconstruirait les images et ouvrirait une nouvelle PR, sans fin.
+- **Prérequis** : *Settings → Actions → General → Workflow permissions* : cocher « Allow GitHub Actions to create and approve pull requests ». La CI ne s'en sert que pour **créer** la PR ; l'approbation reste humaine.
+- Une PR créée par la CI ne relance pas les checks (limite de GitHub pour le `GITHUB_TOKEN`) : ce n'est pas gênant, les images ont déjà été testées par la CI de `main`, et `protect-main` n'exige qu'une approbation.
 
 ## 4. Retour arrière (rollback) : procédure de test
 
