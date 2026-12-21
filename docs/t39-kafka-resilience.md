@@ -103,7 +103,31 @@ Contrôles faits :
 - fichier qui n'est pas une image → message d'erreur ;
 - `--simulate` vers l'adresse du cluster → refusé.
 
-### Sur le cluster (à faire, avec A et C)
+### Résultat sur le cluster (20/12/2026, 19:25 UTC)
+Conditions : 10 séances du module `T39-TEST`, une photo de classe en JPEG 1 920 × 2 560 (864 Ko) publiée 200 fois, 1 broker, 2 storage-workers, reconnaissance en autoscaling de 2 à 5 pods (T38).
+
+**200 photos publiées, 200 stockées, 200 reconnues (`COMPLETED`), 0 perdue, 0 doublon.** Les 3 files sont vides au bout de **389 s** (6 min 29 s). Écriture des 200 messages dans Kafka : 22 s (`acks=all`). Files les plus longues : storage 67, reconnaissance 191.
+
+| t (s) | file storage | file reconnaissance | file attendance | stockées | reconnues |
+| --- | --- | --- | --- | --- | --- |
+| 23 | 67 | 131 | 0 | 1 | 0 |
+| 33 | 0 | 191 | 0 | 200 | 9 |
+| 74 | 0 | 170 | 0 | 200 | 30 |
+| 135 | 0 | 131 | 0 | 200 | 69 |
+| 196 | 0 | 86 | 0 | 200 | 114 |
+| 257 | 0 | 49 | 0 | 200 | 151 |
+| 319 | 0 | 23 | 0 | 200 | 177 |
+| 389 | 0 | 0 | 0 | 200 | 200 |
+
+- **Kafka absorbe la rafale** : toutes les photos sont stockées en 33 s, puis la reconnaissance, plus lente, vide sa file à son rythme.
+- **L'autoscaling suit** : le CPU dépasse 140 % de la requête (seuil 70 %) et la reconnaissance passe de 2 à 5 pods en moins de 2 minutes.
+- **La fin est plus lente** : 10 séances sur 6 partitions donnent des partitions inégales. C'est l'explication probable : en fin de test, une partie des pods n'a plus de travail.
+
+Limites de la mesure : la même photo est répétée 200 fois ; le script publie directement dans Kafka, donc l'API d'upload n'est pas testée (c'est le rôle de la T40) ; les files sont relevées toutes les 10 s, et le relevé de l'autoscaling a un trou entre 19:25:50 et 19:27:14 (liaison lente).
+
+Mesures : `docs/captures/sprint08/t39-rafale.csv` (files) et `t39-rafale-hpa.csv` (CPU et pods).
+
+### Refaire le test sur le cluster
 1. Créer **10 séances dédiées au test**, sur un module de test, **pas sur LN04-TEST**. Utiliser la page web ou l'API, puis mettre leurs UUID dans `seances.txt`.
    Le script écrit directement dans Kafka, sans passer par les contrôles de l'API. Or le storage-worker accepte une photo dès que la séance existe, **même si elle est terminée** (remarque de B). Sur une séance de la démo, les 200 photos s'ajouteraient à sa liste.
 2. Depuis un pod du namespace `kafka`, comme pour le test T28 :
@@ -111,8 +135,8 @@ Contrôles faits :
    KAFKA_BOOTSTRAP=attendance-kafka-bootstrap.kafka.svc:9092 python scripts/kafka/t39_rafale.py run \
      --sessions seances.txt --photo LN04_IMG_9719.jpg --count 200 --interval 10 --csv t39-rafale.csv
    ```
-3. Prévoir du temps : environ 15 s de reconnaissance par photo. Avec 1 pod, 200 photos prennent près d'une heure ; avec l'autoscaling de la T38 (jusqu'à 5 pods), une dizaine de minutes. Ce test est aussi le bon moment pour montrer l'autoscaling (`kubectl get hpa -w`).
-4. Les 200 photos (environ 600 Mo) sont effacées de Swift par la règle de conservation de la T31.
+3. Vérifier que l'autoscaling de la T38 est actif (`kubectl -n attendance get hpa`) et que personne ne fusionne de PR pendant le test : chaque fusion redémarre les pods. Durée mesurée avec 2 à 5 pods : environ 6 min 30 s.
+4. Les 200 photos sont effacées de Swift par la règle de conservation de la T31.
 
 ## `user-operator` en boucle de redémarrage (20/12/2026)
 

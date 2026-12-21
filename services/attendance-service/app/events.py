@@ -1,6 +1,8 @@
 """Publication Kafka : photo.uploaded (T24, image + en-têtes) et événements JSON (attendance.generated)."""
 
 import json
+import threading
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Protocol
@@ -66,9 +68,11 @@ class KafkaPublisher:
 
     def _send(self, topic: str, key: str, value: bytes, headers) -> None:
         result: dict[str, object] = {}
+        done = threading.Event()
 
         def on_delivery(err, msg) -> None:
             result["error"] = err
+            done.set()
 
         try:
             self._producer.produce(
@@ -76,8 +80,12 @@ class KafkaPublisher:
             )
         except Exception as exc:  # KafkaException, BufferError (file pleine)…
             raise PublishError(str(exc)) from exc
-        self._producer.flush(self._timeout_s)
-        if "error" not in result:
+        # On attend l'accusé de CE message. flush() attendrait aussi ceux des autres envois, et un accusé
+        # peut être servi par le poll() d'un autre thread : seul l'événement `done` fait foi.
+        deadline = time.monotonic() + self._timeout_s
+        while not done.is_set() and time.monotonic() < deadline:
+            self._producer.poll(0.05)
+        if not done.is_set():
             raise PublishError("Kafka n'a pas confirmé le message à temps.")
         if result["error"] is not None:
             raise PublishError(str(result["error"]))

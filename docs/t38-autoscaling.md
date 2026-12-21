@@ -59,7 +59,42 @@ Test de montée en charge, avec la rafale de T39 (D) ou le scénario k6 de T40 (
 kubectl -n attendance get hpa face-recognition-service --watch    # REPLICAS passe de 2 à 5, puis redescend à 2
 ```
 
-Le relevé du nombre de pods, du CPU du HPA et du lag Kafka se fait avec `tests/load/t40_metrics.py`, et les graphiques avec `tests/load/t40_graphs.py` (T40). Les résultats seront ajoutés ici.
+Le relevé du nombre de pods, du CPU du HPA et du lag Kafka se fait avec `tests/load/t40_metrics.py`, et les graphiques avec `tests/load/t40_graphs.py` (T40).
+
+### Résultat : rafale T39 du 20 déc. 2026
+
+D a envoyé 200 photos d'un coup à 19:25, toutes stockées dans Swift. Le relevé complet est dans `docs/captures/sprint08/t38-rafale-t39.txt` (toutes les 30 s, `kubectl top` et HPA).
+
+| Heure (environ) | CPU du HPA (cible 70 %) | Pods | Événement du HPA |
+| --- | --- | --- | --- |
+| 19:25 | 4 % | 2 | Repos, un pod par worker |
+| 19:27 | 147 % | 2 → 4 | `cpu resource utilization above target` |
+| 19:27–19:29 | 118 à 130 % | 4 → **5** | Maximum atteint |
+| 19:29–19:31 | 80 % | 5 | La file se vide |
+| 19:32 | 5 % | 5 | File vide, 2 min de calme avant de descendre |
+| 19:34–19:36 | 4 à 7 % | 5 → 4 → 3 → **2** | `All metrics below target`, un pod par minute |
+
+- **Les pods augmentent puis diminuent** avec la charge, de 2 à 5 puis retour à 2 en 11 minutes. Il n'y a eu aucun redémarrage, aucun OOMKill et aucun pod en `Pending`.
+- **Mémoire réelle : 447 à 546 Mi par pod**, sous la request de 640 Mi et loin de la limite de 1 Gi. Cela confirme la mesure locale (522 Mio pour un JPEG). Avec l'ancienne request de 1 280 Mi, 5 pods n'auraient pas tenu.
+- **Un pod occupé utilise environ 970m de CPU**, soit un cœur (OMP_NUM_THREADS=1), c'est-à-dire près de 200 % de sa request.
+- **Seuls 3 pods sur 5 ont vraiment travaillé.** `photo.stored` a pour clé `session_id`, donc toutes les photos d'une séance vont dans la même partition, lue par un seul pod. Le parallélisme utile est limité par le nombre de séances traitées en même temps. C'est voulu, puisque l'ordre est garanti à l'intérieur d'une séance. Avec de nombreux enseignants en parallèle (T40), les 6 partitions se remplissent.
+- **Photos de la rafale (T31).** Elles ne sont pas effacées tout de suite. Le storage-worker pose `X-Delete-After` à 30 jours sur chaque objet : d'ici là, les 200 photos occupent environ 170 Mo dans `class-photos`. Leurs lignes restent en base, dans les séances du module T39-TEST.
+- Le HPA a placé 2 pods sur `k8s-cp`, qui accueille aussi PostgreSQL et l'API Kubernetes. Pendant la rafale, l'API a parfois mis plus de 20 s à répondre. Ce point est à suivre avec T36.
+
+### Résultat : test de charge k6 T40 du 20 déc. 2026
+
+E a lancé le scénario k6 de T40 juste après la rafale. Le relevé commence à 19:49, alors que les pods étaient déjà montés. La montée est connue par les événements du HPA : 2 → 4 vers 19:38, puis 4 → 5 vers 19:39. Le relevé complet est dans `docs/captures/sprint08/t38-k6-t40.txt`.
+
+| Heure | CPU du HPA (cible 70 %) | Pods | Pods occupés (> 500m) |
+| --- | --- | --- | --- |
+| 19:49–19:51 | 153 à 155 % | 5 | **4** |
+| 19:52–19:56 | 79 % | 5 | 2 |
+| 19:57–19:58 | 21 % puis 2 % | 5 | 0 |
+| 19:58–20:00 | 2 à 7 % | 5 → 4 → 3 → **2** | 0 |
+
+- Avec plusieurs enseignants, donc plusieurs séances, **4 pods sur 5 ont travaillé en même temps**, contre 3 pendant la rafale. Cela confirme que le parallélisme suit le nombre de séances, c'est-à-dire de clés Kafka.
+- **Mémoire maximale : 581 Mi**, toujours sous la request de 640 Mi. Aucun redémarrage, aucun OOMKill, aucun pod en `Pending`.
+- Retour à 2 pods à 20:00, 2 min après la fin de la charge, comme prévu par `scaleDown`.
 
 ## Limites
 

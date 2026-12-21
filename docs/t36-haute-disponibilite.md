@@ -43,6 +43,13 @@ pour laisser la main à l'autoscaling. Résultat : après la fusion de T36, Argo
 existants restaient à 1 pod. L'exception est maintenant limitée à `face-recognition-service`, le seul avec un HPA
 (T38). Ce fichier n'est pas synchronisé par Argo CD : l'appliquer avec `kubectl apply -f k8s/argocd/apps/attendance.yaml`.
 
+**Pas de pod de l'application sur k8s-cp (20 déc., demande de E après T40).** Pendant le test de charge,
+des pods de la reconnaissance et d'attendance-service tournaient sur le control-plane. Les 6 Deployments de
+l'application ont maintenant une `nodeAffinity` obligatoire « pas de rôle control-plane ». On n'utilise pas de
+taint stricte sur le nœud : PostgreSQL a son volume local-path sur k8s-cp et ne pourrait plus redémarrer.
+Conséquence : pendant la panne d'un worker, toute l'application tient sur l'autre worker (4 Go). La
+reconnaissance garde ses 2 pods, mais le HPA ne peut plus monter jusqu'à 5 (pods en `Pending`).
+
 ## 3. Mise en place
 
 1. Fusionner la PR : Argo CD applique les réplicas, la répartition et les PDB (namespace `attendance`).
@@ -89,3 +96,21 @@ C'est pourquoi le test de panne arrête **k8s-worker-0** (sans état) : l'object
 services sans état basculent ; les composants avec état relèvent des limites ci-dessus.
 
 ## 6. Résultats
+
+Sondes toutes les 0,5 s sur `https://attendance.local` (4 chemins). Sorties complètes :
+[`docs/captures/sprint08/t36-panne-pod.txt`](captures/sprint08/t36-panne-pod.txt) et
+[`docs/captures/sprint08/t36-panne-vm.txt`](captures/sprint08/t36-panne-vm.txt).
+
+| Test (20 déc. 2026) | Réplicas | Disponibilité | Détail |
+|---|---|---|---|
+| Suppression d'un pod par service (18:34) | **1** (avant T36 effective) | 82,1 % | 16 à 19 s de coupure par service ; auth-service (déjà à 2 pods) : 0 échec |
+| Suppression d'un pod par service (19:03) | **2** | **99,0 %** | 1 à 2 s d'échecs isolés par chemin ; auth-service : 0 échec |
+| VM k8s-worker-0 arrêtée 4 min dans Nova (19:04) | **2** | **98,9 %** | 3 à 5 échecs par chemin sur 401 sondes, juste après l'arrêt |
+
+Déroulé du test de VM : nœud `NotReady` après 54 s ; 30 s plus tard, les 5 pods de worker-0 sont recréés sur
+worker-1 ; Traefik et CoreDNS répondent par leur pod de worker-1. L'application n'est jamais coupée : les seuls
+échecs viennent des requêtes envoyées aux pods de worker-0 avant que Kubernetes ne le déclare mort.
+
+Après le retour de worker-0, Kubernetes ne redéplace pas les pods : les rééquilibrer avec
+`kubectl -n attendance rollout restart deploy/<service>`.
+

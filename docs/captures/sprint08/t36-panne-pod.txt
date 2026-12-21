@@ -1,0 +1,48 @@
+
+== Placement avant le test (19:03:05 UTC) ==
+storage-worker-5ddcb64ff7-s9mls       Running   k8s-cp
+attendance-service-76f9f9786c-68s56   Running   k8s-worker-0
+auth-service-d6c5bbf69-9nsrf          Running   k8s-worker-0
+storage-worker-5ddcb64ff7-f7f7g       Running   k8s-worker-0
+student-service-6665759774-wkfwv      Running   k8s-worker-0
+web-756dcf9d99-sj9f9                  Running   k8s-worker-0
+attendance-service-76f9f9786c-cnjcv   Running   k8s-worker-1
+auth-service-d6c5bbf69-6rczn          Running   k8s-worker-1
+student-service-6665759774-79thx      Running   k8s-worker-1
+web-756dcf9d99-4x2cg                  Running   k8s-worker-1
+traefik-655f45ffd5-5wsfr   Running   k8s-worker-0
+traefik-655f45ffd5-mzkld   Running   k8s-worker-1
+coredns-d7c459fb7-txkgg   Running   k8s-worker-0
+coredns-d7c459fb7-vzg6h   Running   k8s-worker-1
+
+== Suppression d'un pod de chaque service (19:03:16 UTC) ==
+pod "auth-service-d6c5bbf69-6rczn" deleted from attendance namespace
+pod "student-service-6665759774-79thx" deleted from attendance namespace
+pod "attendance-service-76f9f9786c-68s56" deleted from attendance namespace
+pod "web-756dcf9d99-4x2cg" deleted from attendance namespace
+
+== Bilan des sondes (19:04:19 UTC) ==
+  chemin                      sondes      OK   échecs  fenêtre des échecs
+  /api/attendance/sessions       104     102        2  2 s
+  /api/students/modules          104     103        1  1 s
+  /api/auth/me                   104     104        0  -
+  /                              104     103        1  1 s
+  disponibilité globale : 99.0 %
+
+== Placement après le test (19:04:19 UTC) ==
+attendance-service-76f9f9786c-wtvpq   Running   k8s-cp
+auth-service-d6c5bbf69-f2qkd          Running   k8s-cp
+storage-worker-5ddcb64ff7-s9mls       Running   k8s-cp
+student-service-6665759774-7bsgg      Running   k8s-cp
+web-756dcf9d99-nl78c                  Running   k8s-cp
+auth-service-d6c5bbf69-9nsrf          Running   k8s-worker-0
+storage-worker-5ddcb64ff7-f7f7g       Running   k8s-worker-0
+student-service-6665759774-wkfwv      Running   k8s-worker-0
+web-756dcf9d99-sj9f9                  Running   k8s-worker-0
+attendance-service-76f9f9786c-cnjcv   Running   k8s-worker-1
+traefik-655f45ffd5-5wsfr   Running   k8s-worker-0
+traefik-655f45ffd5-mzkld   Running   k8s-worker-1
+coredns-d7c459fb7-txkgg   Running   k8s-worker-0
+coredns-d7c459fb7-vzg6h   Running   k8s-worker-1
+
+Preuve gardée dans /home/wassima/attendance-preuves/t36-panne-pod.txt

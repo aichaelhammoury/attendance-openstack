@@ -26,6 +26,7 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
+import anyio
 from fastapi import Depends, FastAPI, File, Header, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 
@@ -156,9 +157,16 @@ def _session_for(repo: Repository, session_id: uuid.UUID, user: Principal, allow
     raise ProblemError(403, "Accès refusé", "Cette séance n'appartient pas à cet enseignant.", "forbidden")
 
 
+# Les envois de photos attendent PostgreSQL puis Kafka : ils passent par des threads à part, pour que le
+# service réponde toujours à /health/live (défaut trouvé par T40). Chaque envoi tient une connexion
+# PostgreSQL : le nombre d'envois simultanés par pod est donc limité, les suivants attendent leur tour.
+MAX_PARALLEL_UPLOADS = 10
+_upload_slots = anyio.CapacityLimiter(MAX_PARALLEL_UPLOADS)
+
+
 # --- Routes ---------------------------------------------------------------------------------
 @app.get("/health/live")
-def live() -> dict:
+async def live() -> dict:  # async : répond même si tous les threads sont occupés
     return {"status": "ok", "service": SERVICE}
 
 
@@ -318,10 +326,13 @@ async def upload_photo(
     idempotency_key: Annotated[uuid.UUID | None, Header(alias="Idempotency-Key")] = None,
 ) -> dict[str, Any]:
     settings = get_settings()
-    session = _session_for(repo, session_id, user, allow_admin=False)
-    if session.status != "OPEN":
-        raise _closed(session.status)
 
+    def check_session() -> None:
+        session = _session_for(repo, session_id, user, allow_admin=False)
+        if session.status != "OPEN":
+            raise _closed(session.status)
+
+    await anyio.to_thread.run_sync(check_session, limiter=_upload_slots)
     photo = await read_photo(file, settings.max_photo_bytes)
 
     sid = str(session_id)
@@ -331,7 +342,7 @@ async def upload_photo(
         photo_id = str(uuid.uuid4())
     headers = photo_uploaded_headers(photo, sid, photo_id, user.id)
 
-    try:
+    def save_and_publish() -> dict[str, Any]:
         saved, _created = repo.create_photo(
             sid,
             photo_id,
@@ -340,6 +351,10 @@ async def upload_photo(
             settings.max_photos_per_session,
             publish=lambda: publisher.publish_photo(sid, photo.data, headers),
         )
+        return saved
+
+    try:
+        return await anyio.to_thread.run_sync(save_and_publish, limiter=_upload_slots)
     except SessionNotFound as exc:
         raise ProblemError(404, "Séance introuvable", slug="not-found") from exc
     except SessionClosed as exc:
@@ -355,7 +370,6 @@ async def upload_photo(
         raise ProblemError(
             503, "Service indisponible", "La photo n'a pas pu être transmise, réessayez.", "unavailable"
         ) from exc
-    return saved
 
 
 @app.get(PREFIX + "/sessions")
