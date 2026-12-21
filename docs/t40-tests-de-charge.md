@@ -10,7 +10,7 @@ T40 mesure le travail des autres tâches du sprint :
 | T39 · Kafka 3 brokers, rafale de 200 photos | D | le **lag** monte pendant la rafale puis **revient à 0** (aucune photo perdue) |
 | T36 · Réplicas et répartition de charge | A | le **temps de réponse** de l'upload reste stable |
 
-> **État (08/12/2026)** : scripts écrits et testés sans cluster (CI `charge-outils`). Les essais réels attendent le cluster allumé et, pour les graphiques finaux, T38 (HPA) et T39 (Kafka).
+> **État (20/12/2026)** : essais réels faits sur le cluster (scénarios `fumee` et `montee`), avec le HPA de T38 (2 à 5 pods) et le module de test `T39-TEST`. Résultats et graphiques au §5, problèmes trouvés au §5.2.
 
 ## 1. Les outils (`tests/load/`)
 
@@ -43,7 +43,7 @@ Pourquoi **k6** : un seul exécutable (pas de dépendance Python à installer), 
 
 Si un seuil n'est pas atteint, k6 se termine avec un code d'erreur et l'indique dans son résumé.
 
-À vérifier en plus avec le relevé : le lag de `photo.stored` **revient à 0** après le test (aucune photo perdue ni bloquée), et le nombre de pods **redescend** à 1 (le HPA attend 5 min de stabilisation avant de réduire).
+À vérifier en plus avec le relevé : le lag de `photo.stored` **revient à 0** après le test (aucune photo perdue ni bloquée), et le nombre de pods **redescend** à 2, le minimum du HPA (T38 attend 2 min de calme, puis retire 1 pod par minute).
 
 ## 2. Prérequis
 
@@ -105,15 +105,39 @@ Chaque itération crée une séance (salle `T40`) **dans le module de test** et 
 
 ## 5. Résultats
 
-À remplir après les essais sur le cluster.
+Essais du 20 déc. 2026, module `T39-TEST` (`teacher-demo`), 4 photos de groupe en JPEG 2 560 px (0,76 à 0,89 Mo), lancés depuis le PC de E par `kubectl port-forward` à travers Tailscale (voir la limite au §5.1). Le cluster était au calme avant chaque essai (2 pods, CPU 5 %, files vides), après la rafale T39 de D.
 
 | Scénario | Date | Enseignants max | Photos envoyées / refusées | p95 upload | Pods min → max | Lag `photo.stored` max → fin | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| fumee | | 1 | | | | | |
-| montee | | 20 | | | | | |
-| rafale | | 40 | 200 / | | | | |
+| fumee | 20/12, 19:36 | 1 | 3 / 0 | 0,99 s | 2 → 2 | ~0 → 0 | ✅ 3 seuils sur 3 |
+| montee | 20/12, 19:37–19:49 | 20 | 877 / 20 (2,2 %) | 25,2 s | **2 → 5 → 2** | **299 → 0** | ❌ seuils k6 (erreurs et p95) ; ✅ autoscaling et Kafka |
+| rafale | — | 40 | — | — | — | — | Non lancée depuis ce poste (§5.1) ; la rafale de 200 photos est prouvée par T39 (D) : 200/200, 0 perte, 0 doublon |
 
-Graphiques : `docs/captures/t40/t40-montee-combine.png`, `docs/captures/t40/t40-rafale-combine.png` (et les vues séparées `-pods`, `-lag`, `-temps-reponse`).
+![Montée de charge : pods, lag Kafka et temps d'upload](captures/t40/t40-montee-combine.png)
+
+Graphiques : `docs/captures/t40/t40-montee-combine.png`, et les vues séparées `t40-montee-pods.png`, `t40-montee-lag.png`, `t40-montee-temps-reponse.png`.
+
+**Ce que montre la montée de charge**
+- **Autoscaling (T38)** : le CPU passe au-dessus de 70 % dès quelques enseignants ; le HPA demande 4 pods vers 90 s, puis 5 (le maximum). Pendant le plateau, les 5 pods travaillent en même temps, à environ 1 CPU chacun (leur limite) et 505 à 579 Mi de mémoire, sans plantage. Plusieurs enseignants donnent plusieurs séances, donc plusieurs partitions de `photo.stored` : la charge se répartit sur les 5 pods. Les pods redescendent à 2 (une minute par pod) une fois la file vide, environ 21 min après le début.
+- **Kafka (T39)** : pendant la charge, les enseignants envoient plus vite que 5 pods ne reconnaissent. La file `photo.stored` monte jusqu'à 299 photos, puis revient à 0 : **aucune photo perdue ni bloquée**. `photo.uploaded` et `faces.recognized` restent proches de 0 : le stockage et l'enregistrement suivent.
+- Deux trous dans la courbe du lag : au plus fort de la charge, `kafka-consumer-groups` n'a pas répondu à temps pendant quelques relevés, et 40 s séparent la fin du relevé principal du relevé de suite (fichiers fusionnés).
+
+### 5.1 Limite de la mesure : le tunnel
+
+k6 a envoyé 747 Mo en 12 min, soit **environ 1 Mo/s** : c'est le débit du `kubectl port-forward` à travers Tailscale (relais DERP), pas celui de l'application. Avec 20 enseignants qui envoient chacun une photo de 0,85 Mo, chaque upload attend son tour dans le tunnel. Le p95 de 25 s mesure donc surtout le tunnel : avec 1 enseignant, l'upload prend moins de 1 s.
+
+Les graphes des **pods** et du **lag Kafka** restent valables : ils sont relevés dans le cluster. Pour mesurer le vrai temps d'upload, et lancer le scénario `rafale` (200 photos d'un coup), il faut lancer k6 depuis un poste qui atteint directement l'Ingress (VM du réseau `private-net` ou PC qui héberge DevStack).
+
+### 5.2 Problèmes trouvés par le test
+
+| Problème | Preuve | Correction proposée | Qui |
+| --- | --- | --- | --- |
+| **Les 2 pods attendance-service ont redémarré** pendant la charge (19:41 et 19:45), d'où les 47 erreurs 502/503 (séance, upload, `/close`) | `lastState: Completed`, code 0, aux heures des erreurs : arrêt par la sonde liveness. Elle exige une réponse de `/health/live` en 1 s (`timeoutSeconds: 1`, 3 échecs) ; sous la charge des uploads, le service n'a pas répondu à temps. Le Deployment n'a **aucune** `resources` (ni request ni limit). | Ajouter des `resources` à attendance-service ; passer le `timeoutSeconds` de la sonde liveness à 3 s ; vérifier que `/health/live` ne dépend pas du travail en cours | B, E |
+| **Des pods lourds tournent sur `k8s-cp`** (control-plane) : 2 pods de reconnaissance à ~1 CPU chacun et 1 pod attendance-service | `kubectl get pods -o wide` pendant le test | Empêcher les services de l'application d'aller sur `k8s-cp` (taint du control-plane, ou affinité de nœud), pour que Kubernetes lui-même ne manque pas de CPU | A (T36) |
+
+### 5.3 Nettoyage
+
+Les essais ont créé 300 séances (salle `T40`) dans le module `T39-TEST`, jamais dans LN04-TEST : la démo n'est pas touchée. Leurs lignes restent en base ; les photos sont effacées de Swift au bout de 30 jours (`X-Delete-After` posé par le storage-worker, T31) et occupent d'ici là environ 750 Mo dans `class-photos`. Les CSV bruts et les photos restent sur le PC de E, hors du dépôt.
 
 ## 6. Limites assumées
 

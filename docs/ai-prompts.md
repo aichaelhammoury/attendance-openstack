@@ -389,6 +389,12 @@ auto-signée sur DevStack), rediriger HTTP vers HTTPS et tester chaque route ; b
 - Prompt : « go » après les confirmations de A (tests de panne finis), B (module T39-TEST) et C (autoscaling actif).
 - Utilisation : création des 10 séances de test (D tape le mot de passe), lancement de scripts/kafka/t39_rafale.py depuis un pod temporaire du namespace kafka, relevé de l'autoscaling, résultats dans docs/t39-kafka-resilience.md et docs/captures/sprint08/. Pod supprimé après le test.
 
+## Sprint 08 — T40 · Essais de charge sur le cluster (E)
+- Date : 2026-12-20
+- Outil : Claude (Claude Code)
+- Prompts : « prépare T40 », « lance T40 », « prépare la PR T40 ».
+- Utilisation : installation de k6, conversion des photos en JPEG 2560 px (hors dépôt), attente du retour au calme après la rafale T39, scénarios fumee et montee sur le module T39-TEST avec le relevé t40_metrics.py, graphiques t40_graphs.py, diagnostic des erreurs (redémarrages d'attendance-service par la sonde liveness, pods sur k8s-cp) et de la limite du tunnel ; résultats au §5 de docs/t40-tests-de-charge.md.
+
 ## Sprint 08 — CI : déploiement par PR (E)
 - Date : 2026-12-21
 - Outil : Claude (Claude Code)

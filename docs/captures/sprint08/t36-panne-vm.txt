@@ -1,0 +1,68 @@
+
+== Placement avant le test (19:04:20 UTC) ==
+attendance-service-76f9f9786c-wtvpq   Running   k8s-cp
+auth-service-d6c5bbf69-f2qkd          Running   k8s-cp
+storage-worker-5ddcb64ff7-s9mls       Running   k8s-cp
+student-service-6665759774-7bsgg      Running   k8s-cp
+web-756dcf9d99-nl78c                  Running   k8s-cp
+auth-service-d6c5bbf69-9nsrf          Running   k8s-worker-0
+storage-worker-5ddcb64ff7-f7f7g       Running   k8s-worker-0
+student-service-6665759774-wkfwv      Running   k8s-worker-0
+web-756dcf9d99-sj9f9                  Running   k8s-worker-0
+attendance-service-76f9f9786c-cnjcv   Running   k8s-worker-1
+traefik-655f45ffd5-5wsfr   Running   k8s-worker-0
+traefik-655f45ffd5-mzkld   Running   k8s-worker-1
+coredns-d7c459fb7-txkgg   Running   k8s-worker-0
+coredns-d7c459fb7-vzg6h   Running   k8s-worker-1
+
+== Arrêt de la VM k8s-worker-0 dans Nova (19:04:33 UTC) ==
+   nœud k8s-worker-0 NotReady après 54 s
+
+== Placement pendant la panne (après 240 s) (19:08:40 UTC) ==
+attendance-service-76f9f9786c-wtvpq   Running   k8s-cp
+auth-service-d6c5bbf69-f2qkd          Running   k8s-cp
+storage-worker-5ddcb64ff7-s9mls       Running   k8s-cp
+student-service-6665759774-7bsgg      Running   k8s-cp
+web-756dcf9d99-nl78c                  Running   k8s-cp
+auth-service-d6c5bbf69-9nsrf          Running   k8s-worker-0
+storage-worker-5ddcb64ff7-f7f7g       Running   k8s-worker-0
+student-service-6665759774-wkfwv      Running   k8s-worker-0
+web-756dcf9d99-sj9f9                  Running   k8s-worker-0
+attendance-service-76f9f9786c-cnjcv   Running   k8s-worker-1
+auth-service-d6c5bbf69-9nt6d          Running   k8s-worker-1
+storage-worker-5ddcb64ff7-fvb2n       Running   k8s-worker-1
+student-service-6665759774-q978b      Running   k8s-worker-1
+web-756dcf9d99-bnnks                  Running   k8s-worker-1
+traefik-655f45ffd5-5wsfr   Running   k8s-worker-0
+traefik-655f45ffd5-mzkld   Running   k8s-worker-1
+coredns-d7c459fb7-txkgg   Running   k8s-worker-0
+coredns-d7c459fb7-vzg6h   Running   k8s-worker-1
+
+== Redémarrage de la VM k8s-worker-0 (19:08:40 UTC) ==
+   nœud k8s-worker-0 : Ready
+
+== Bilan des sondes (19:09:36 UTC) ==
+  chemin                      sondes      OK   échecs  fenêtre des échecs
+  /api/attendance/sessions       401     398        3  21 s
+  /api/students/modules          401     396        5  47 s
+  /api/auth/me                   401     396        5  54 s
+  /                              401     397        4  40 s
+  disponibilité globale : 98.9 %
+
+== Placement après le test (19:09:36 UTC) ==
+attendance-service-76f9f9786c-wtvpq   Running   k8s-cp
+auth-service-d6c5bbf69-f2qkd          Running   k8s-cp
+storage-worker-5ddcb64ff7-s9mls       Running   k8s-cp
+student-service-6665759774-7bsgg      Running   k8s-cp
+web-756dcf9d99-nl78c                  Running   k8s-cp
+attendance-service-76f9f9786c-cnjcv   Running   k8s-worker-1
+auth-service-d6c5bbf69-9nt6d          Running   k8s-worker-1
+storage-worker-5ddcb64ff7-fvb2n       Running   k8s-worker-1
+student-service-6665759774-q978b      Running   k8s-worker-1
+web-756dcf9d99-bnnks                  Running   k8s-worker-1
+traefik-655f45ffd5-5wsfr   Running   k8s-worker-0
+traefik-655f45ffd5-mzkld   Running   k8s-worker-1
+coredns-d7c459fb7-txkgg   Running   k8s-worker-0
+coredns-d7c459fb7-vzg6h   Running   k8s-worker-1
+
+Preuve gardée dans /home/wassima/attendance-preuves/t36-panne-vm.txt
